@@ -3,8 +3,9 @@ CinePlayer — het kioskvenster.
 
 Eén fullscreen venster zonder rand met twee bladen:
   0  rustscherm (zwart, één regel tekst)       — geen video gekozen / video niet gevonden
-  1  video (mpv in een native child-venster)   — één film in herhaling of een speellijst,
-                                                 met optioneel de tekstlaag
+  1  video (mpv in een native child-venster)   — de videomap die doorspeelt (vanaf de gekozen
+                                                 film, bij het opstarten een willekeurige) of een
+                                                 speellijst, met optioneel de tekstlaag
 
 Het venster past opdrachten van het paneel toe (`apply_command`), houdt de
 videomap en de speellijsten bij en levert elke halve seconde een statusmomentopname
@@ -23,6 +24,7 @@ Ctrl+Q, of het instellingenvenster sluiten, sluit het programma echt af.
 from __future__ import annotations
 
 import logging
+import random
 import socket
 from pathlib import Path
 
@@ -48,6 +50,7 @@ CLOSE_HIDE_MS = 3000        # kruisje verdwijnt na zoveel ms zonder muisbeweging
 CLOSE_SIZE = 48
 CLOSE_MARGIN = 16
 LIST_PREFIX = "speellijst:"  # merkteken in _current_video_abs als er een speellijst speelt
+MAP_PREFIX = "map:"          # merkteken als de videomap doorspeelt (gevolgd door de startfilm)
 
 
 class CloseButton(QWidget):
@@ -119,8 +122,9 @@ class KioskWindow(QMainWindow):
         self.videos: list[str] = []
         self.playlists: list[Playlist] = load_playlists()
         self.playlist_info: list[dict] = []     # per speellijst {name, count, missing}, voor paneel en venster
-        self._list_files: list[Path] = []       # de films van de speellijst die nu speelt
+        self._list_files: list[Path] = []       # de films die mpv nu achter elkaar speelt (speellijst of de map)
         self._list_index = -1
+        self._map_rel: list[str] = []           # als de map doorspeelt: dezelfde films als relatief pad (anders leeg)
         self._online = False
         self._last_error = ""
         self._current_video_abs = ""            # pad van de film die speelt, of LIST_PREFIX + naam
@@ -237,9 +241,10 @@ class KioskWindow(QMainWindow):
         self.rescan()
         self._refresh_playlists()
         self.tekstlaag.configure(self.state.overlay)
-        # Verdergaan waar we gebleven waren; de eerste poll van het paneel kan dit overschrijven.
+        # Bij het opstarten een willekeurige film (wens van de eigenaar); daarna loopt de map door.
+        # De eerste poll van het paneel verandert dit alleen als daar intussen iets anders is gekozen.
         self._ready = True
-        self._apply_state(restart=True)
+        self._apply_state(restart=True, willekeurig=True)
         self._status_timer.start()
         self._rescan_timer.start()
         self._save_timer.start()
@@ -324,7 +329,8 @@ class KioskWindow(QMainWindow):
         self._refresh_playlists()
         self._ready = True
         _log.info("speler weer gestart")
-        self._apply_state(restart=True)
+        # verder met wat gekozen was; is er niets gekozen, dan een willekeurige film
+        self._apply_state(restart=True, willekeurig=not (self.state.video or self.state.playlist))
 
     def set_videos_dir(self, path: str | Path) -> None:
         """Andere videomap kiezen (instellingenvenster): bewaren in settings.json en opnieuw inlezen."""
@@ -429,8 +435,11 @@ class KioskWindow(QMainWindow):
             _log.info("videomap: %d video's", len(videos))
             if self.playlists:
                 self._refresh_playlists()
-            if self._ready and (self.state.video or self.state.playlist) and not self._current_video_abs:
-                self._apply_state(restart=True)     # de gekozen video is er nu misschien wel
+            if self._ready and not self._current_video_abs:
+                if self.state.video or self.state.playlist:
+                    self._apply_state(restart=True)     # de gekozen video is er nu misschien wel
+                elif videos:
+                    self._apply_state(restart=True, willekeurig=True)   # er was nog niets te spelen, nu wel
 
     # ── opdrachten ──────────────────────────────────────────────────────
     @staticmethod
@@ -522,39 +531,61 @@ class KioskWindow(QMainWindow):
             self._apply_state(restart=True)
         self.state.save()
 
-    def _apply_state(self, *, restart: bool) -> None:
+    def _apply_state(self, *, restart: bool, willekeurig: bool = False) -> None:
+        """Afspelen wat de toestand zegt. `willekeurig` (bij het opstarten): begin bij een willekeurige
+        film uit de map, of uit de speellijst als die gekozen is."""
         if self._settings_open:
             return                          # speler staat stil; bij opnieuw starten wordt dit toegepast
         st = self.state
         self._last_error = ""
         self.tekstlaag.set_actief(False)
         if st.playlist:
-            self._apply_playlist(restart)
+            self._apply_playlist(restart, willekeurig)
             return
-        self._list_files, self._list_index = [], -1
+        self._list_files, self._list_index, self._map_rel = [], -1, []
+        if willekeurig and self.videos:
+            self._speel_map(random.choice(self.videos), start=0.0)
+            return
         if not st.video:
             self.ctrl.stop()
             self._current_video_abs = ""
             self._show_idle("Nog geen video gekozen.")
             return
-        full = resolve_video(self.cfg.videos_dir, st.video)
-        if full is None:
+        if resolve_video(self.cfg.videos_dir, st.video) is None:
             self._fail(f"Video niet gevonden: {st.video}", f"Video niet gevonden in de videomap:\n{st.video}")
             return
-        if restart or str(full) != self._current_video_abs:
-            self._save_positions()                       # positie van de vorige film bewaren
-            start = self.state.positions.get(st.video, 0.0)
-            if self.ctrl.play(str(full), start=start):
-                if start > 1:
-                    _log.info("hervat %s op %d:%02d", st.video, int(start) // 60, int(start) % 60)
-                self._current_video_abs = str(full)
-            else:
-                self._fail(f"Afspelen mislukt: {st.video}", f"Afspelen mislukt:\n{st.video}", log=False)
+        self._speel_map(st.video, start=self.state.positions.get(st.video, 0.0))
+
+    def _speel_map(self, rel: str, *, start: float) -> None:
+        """De hele videomap achter elkaar spelen, beginnend bij `rel`: na een film de volgende in dezelfde
+        map, is die map op dan de eerste van de volgende map, en na de laatste weer van voren. Dat doet
+        mpv zelf (zijn eigen speellijst, zie play_list). `state.video` blijft de film die het paneel
+        koos; welke film nu echt speelt staat in `_map_rel[_list_index]`."""
+        root = self.cfg.videos_dir
+        paren = [(v, resolve_video(root, v)) for v in self.videos]
+        paren = [(v, p) for v, p in paren if p is not None]
+        namen = [v for v, _ in paren]
+        if rel not in namen:                        # bv. net op de laptop gezet en nog niet ingelezen
+            p = resolve_video(root, rel)
+            if p is None:
+                self._fail(f"Video niet gevonden: {rel}", f"Video niet gevonden in de videomap:\n{rel}")
                 return
+            paren, namen = [(rel, p)], [rel]
+        index = namen.index(rel)
+        files = [p for _, p in paren]
+        self._save_positions()                      # positie van de vorige film bewaren
+        if not self.ctrl.play_list([str(f) for f in files], index, start):
+            self._fail(f"Afspelen mislukt: {rel}", f"Afspelen mislukt:\n{rel}", log=False)
+            return
+        if start > 1:
+            _log.info("hervat %s op %d:%02d", rel, int(start) // 60, int(start) % 60)
+        _log.info("speelt %s (film %d van %d in de map; daarna de volgende)", rel, index + 1, len(files))
+        self._current_video_abs = MAP_PREFIX + rel
+        self._list_files, self._list_index, self._map_rel = files, index, namen
         self.stack.setCurrentIndex(PAGE_VIDEO)
         self._tekstlaag_maat()
 
-    def _apply_playlist(self, restart: bool) -> None:
+    def _apply_playlist(self, restart: bool, willekeurig: bool = False) -> None:
         name = self.state.playlist
         pl = self._playlist(name)
         if pl is None:
@@ -565,11 +596,15 @@ class KioskWindow(QMainWindow):
             self._fail(f"Speellijst {name}: geen films gevonden", f"Geen films gevonden voor speellijst:\n{name}")
             return
         key = LIST_PREFIX + name
+        self._map_rel = []
         if restart or key != self._current_video_abs:
             self._save_positions()
             waar = self.state.playlist_pos.get(name, {})
-            index = int(waar.get("index", 0)) % len(files)
-            start = float(waar.get("pos", 0.0))
+            if willekeurig:                         # bij het opstarten: een willekeurige film uit de lijst
+                index, start = random.randrange(len(files)), 0.0
+            else:
+                index = int(waar.get("index", 0)) % len(files)
+                start = float(waar.get("pos", 0.0))
             if self.ctrl.play_list([str(f) for f in files], index, start):
                 _log.info("speellijst %s: %d films, begin bij %d (%s)", name, len(files), index + 1, files[index].name)
                 self._current_video_abs = key
@@ -583,7 +618,7 @@ class KioskWindow(QMainWindow):
     def _fail(self, error: str, screen_text: str, *, log: bool = True) -> None:
         self.ctrl.stop()
         self._current_video_abs = ""
-        self._list_files, self._list_index = [], -1
+        self._list_files, self._list_index, self._map_rel = [], -1, []
         self._last_error = error
         self._show_idle(screen_text)
         if log:
@@ -596,17 +631,23 @@ class KioskWindow(QMainWindow):
     # ── status richting paneel ──────────────────────────────────────────
     def _on_position(self, pos: float, dur: float, paused: bool) -> None:
         self._pos, self._dur, self._paused = pos, dur, paused
-        if not self._current_video_abs or dur <= 0:
+        if not self._current_video_abs or dur <= 0 or not self._list_files:
             return
+        i = self.ctrl.list_index()
+        if i < 0 or i >= len(self._list_files):
+            return
+        vorige = self._list_index
+        if i != vorige and 0 <= vorige < len(self._list_files):
+            if self._map_rel:
+                self.state.positions.pop(self._map_rel[vorige], None)     # die film is af: volgende keer van voren
+                _log.info("volgende film: %s", self._map_rel[i])
+            else:
+                _log.info("speellijst %s: film %d (%s)", self.state.playlist, i + 1, self._list_files[i].name)
+        self._list_index = i
         if self.state.playlist:
-            i = self.ctrl.list_index()
-            if i >= 0:
-                if i != self._list_index and self._list_index >= 0 and i < len(self._list_files):
-                    _log.info("speellijst %s: film %d (%s)", self.state.playlist, i + 1, self._list_files[i].name)
-                self._list_index = i
-                self.state.playlist_pos[self.state.playlist] = {"index": i, "pos": round(pos, 1)}
-        elif self.state.video:
-            self.state.positions[self.state.video] = round(pos, 1)
+            self.state.playlist_pos[self.state.playlist] = {"index": i, "pos": round(pos, 1)}
+        elif self._map_rel:
+            self.state.positions[self._map_rel[i]] = round(pos, 1)
 
     def _save_positions(self) -> None:
         """Voortgang per film en per speellijst naar state.json; wat niet meer bestaat valt eruit."""
@@ -634,6 +675,8 @@ class KioskWindow(QMainWindow):
 
     def _video_label(self) -> str | None:
         """Naam van de film die nu speelt, zoals het paneel hem toont."""
+        if self._map_rel and 0 <= self._list_index < len(self._map_rel):
+            return self._map_rel[self._list_index]
         if not self.state.playlist:
             return self.state.video
         if 0 <= self._list_index < len(self._list_files):

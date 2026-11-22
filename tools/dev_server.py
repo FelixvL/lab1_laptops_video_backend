@@ -146,8 +146,9 @@ class Handler(BaseHTTPRequestHandler):
                     sk["n"] = int(sk.get("n", 0)) + 1
                     sk["delta"] = 1 if c == "next" else -1
                 elif c in ("next", "prev") and videos:
+                    huidig = _status.get("video") if _status.get("video") in videos else _command.get("video")
                     try:
-                        i = videos.index(_command.get("video"))
+                        i = videos.index(huidig)    # vanaf de film die echt speelt (de speler loopt door de map)
                     except ValueError:
                         i = -1 if c == "next" else 0
                     i = (i + 1) % len(videos) if c == "next" else (i - 1) % len(videos)
