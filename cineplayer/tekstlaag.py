@@ -7,9 +7,18 @@ minuut verspringt (de highlight hangt van de klok af), de uitlijning verandert o
 het beeldformaat verandert, en zet hem via de PlayerController in mpv. Buiten
 videomodus wordt de laag weggehaald.
 
+Drie standen: uit, aan, en 'af en toe' (ritme.py): de film speelt 30 seconden helemaal
+schoon, de tekst faadt in beeld, blijft 30 seconden staan en faadt weer weg, steeds opnieuw.
+Wordt er een film of speellijst gestart, dan begint het ritme met het schone stuk; bij de
+overgang naar de volgende film binnen een speellijst (dat regelt mpv zelf) en bij het herhalen
+van een film loopt het ritme gewoon door. mpv kan een overlay zelf niet doorzichtig
+maken; daarom zet de speler de laag tijdens het faden twintig keer per seconde opnieuw neer,
+telkens iets dekkender of doorzichtiger (overlay.met_dekking).
+
 Voor het uitlijnen op het paneel stuurt de status na elke hertekening een
 miniatuur mee (JPEG, base64) plus de vakken van geheel/titel/lijst, zodat je op
-het paneel ziet wat er op het scherm staat en erop kunt tikken.
+het paneel ziet wat er op het scherm staat en erop kunt tikken. Dat werkt ook als de
+laag bij 'af en toe' op dat moment niet in beeld is.
 """
 
 from __future__ import annotations
@@ -22,14 +31,16 @@ from datetime import datetime
 from PyQt6.QtCore import QBuffer, QByteArray, QIODevice, QObject, QThread, QTimer, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QImage, QPainter
 
+from . import ritme
 from .config import parse_overlay, uitlijning_van
-from .overlay import render
+from .overlay import met_dekking, render
 from .programma import Dag, haal_programma, stel_lijst_samen
 
 _log = logging.getLogger("cineplayer.tekstlaag")
 
 FEED_MS = 60_000      # programma opnieuw ophalen
 TICK_MS = 5_000       # kijken of de minuut verspringt
+FADE_TICK_MS = 50     # 'af en toe': zo vaak kijken of de dekking verandert (20 beelden per seconde)
 PREVIEW_W = 480       # miniatuur voor het paneel
 PREVIEW_FRESH_S = 8   # zo lang na een hertekening gaat de miniatuur mee in de status (± 2 polls)
 
@@ -62,7 +73,14 @@ class Tekstlaag(QObject):
         self._actief = False
         self._w = self._h = 0
         self._minuut = ""
-        self._getoond = False
+        self._laag: QImage | None = None        # de laatst getekende laag, volledig dekkend (None = niets te tonen)
+        self._getoond = False                   # staat er nu iets van de laag in mpv (dekking > 0)
+        self._dekking = 0.0                     # hoe dekkend wat er nu in mpv staat is
+        self._klok = time.monotonic             # voor het ritme van 'af en toe' (in tests te vervangen)
+        self._cyclus_t0 = 0.0                   # waar de cyclus van 'af en toe' begon
+        self._fase = ""                         # verborgen / in / zichtbaar / uit (alleen bij 'af en toe')
+        self._fase_rest = 0.0
+        self._uitgesteld = False                # een hertekening die op het eind van een fade wacht
         self._worker: _FeedWorker | None = None
         self._feed_timer = QTimer(self)
         self._feed_timer.setInterval(FEED_MS)
@@ -70,18 +88,30 @@ class Tekstlaag(QObject):
         self._tick = QTimer(self)
         self._tick.setInterval(TICK_MS)
         self._tick.timeout.connect(self._op_tick)
+        self._cyclus_timer = QTimer(self)
+        self._cyclus_timer.setInterval(FADE_TICK_MS)
+        self._cyclus_timer.timeout.connect(self._cyclus_tick)
 
     # ── aansturing ──────────────────────────────────────────────────────
     @property
     def aan(self) -> bool:
         return bool(self.instellingen.get("aan"))
 
+    @property
+    def af_en_toe(self) -> bool:
+        return self.aan and bool(self.instellingen.get("af_en_toe"))
+
+    @property
+    def stand_naam(self) -> str:
+        return "af en toe" if self.af_en_toe else ("aan" if self.aan else "uit")
+
     def configure(self, instellingen: dict) -> None:
         instellingen = parse_overlay(instellingen, self.basis_uitlijning)
         if instellingen == self.instellingen:
             return
+        was_af_en_toe = self.af_en_toe
         self.instellingen = instellingen
-        _log.info("tekstlaag: %s, modus %s, geschiedenis %d min, uitlijning %s", "aan" if self.aan else "uit",
+        _log.info("tekstlaag: %s, modus %s, geschiedenis %d min, uitlijning %s", self.stand_naam,
                   instellingen["modus"], instellingen["geschiedenis"], instellingen["uitlijning"])
         if self.aan:
             if not self._feed_timer.isActive():
@@ -92,20 +122,32 @@ class Tekstlaag(QObject):
         else:
             self._feed_timer.stop()
             self._tick.stop()
+        if self.af_en_toe:
+            if not was_af_en_toe:
+                # van uit naar 'af en toe': eerst een schoon stuk. Van aan naar 'af en toe': de tekst staat er
+                # al, dus die blijft eerst staan en gaat dan weg, zonder schok.
+                self._cyclus_start(zichtbaar_nu=self._getoond)
+        else:
+            self._cyclus_timer.stop()
+            self._fase, self._fase_rest = "", 0.0
         self.refresh()
 
     def set_actief(self, actief: bool, w: int = 0, h: int = 0) -> None:
         """Videomodus met beeld op het scherm ja/nee, en de maat van het videovenster in pixels."""
         veranderd = actief != self._actief or (w and (w, h) != (self._w, self._h))
+        nu_actief = actief and not self._actief
         self._actief = actief
         if w:
             self._w, self._h = int(w), int(h)
+        if nu_actief and self.af_en_toe:
+            self._cyclus_start(zichtbaar_nu=False)      # een film of speellijst start: eerst weer het schone stuk
         if veranderd:
             self.refresh()
 
     def stop(self) -> None:
         self._feed_timer.stop()
         self._tick.stop()
+        self._cyclus_timer.stop()
         if self._worker is not None and self._worker.isRunning():
             self._worker.wait(2000)
 
@@ -123,30 +165,87 @@ class Tekstlaag(QObject):
             self.dagen = list(dagen)
         if dagen:
             _log.info("programma: %d dagen, vandaag %d films", len(dagen), len(dagen[0].films))
-        self.refresh()
+        self.refresh(uitstellen=True)
 
     def _op_tick(self) -> None:
         if datetime.now().strftime("%H:%M") != self._minuut:
-            self.refresh()
+            self.refresh(uitstellen=True)
 
-    # ── tekenen ─────────────────────────────────────────────────────────
-    def refresh(self) -> None:
-        if not (self.aan and self._actief and self._w > 0):
+    # ── ritme van 'af en toe' ───────────────────────────────────────────
+    def _cyclus_start(self, zichtbaar_nu: bool) -> None:
+        """De cyclus opnieuw beginnen: bij het schone stuk, of (als de tekst al in beeld staat)
+        bij het stuk waarin hij volledig zichtbaar is."""
+        t0 = self._klok()
+        if zichtbaar_nu:
+            t0 -= ritme.VERBORGEN_S + ritme.FADE_S
+        self._cyclus_t0 = t0
+        self._fase = ritme.FASE_ZICHTBAAR if zichtbaar_nu else ritme.FASE_VERBORGEN
+        self._fase_rest = 0.0
+        if not self._cyclus_timer.isActive():
+            self._cyclus_timer.start()
+
+    def _cyclus_tick(self) -> None:
+        """Elke 50 ms: hoort de tekst nu meer of minder in beeld te zijn? Zo ja, zet hem zo neer."""
+        if not self.af_en_toe:
+            self._cyclus_timer.stop()
+            return
+        st = ritme.stand_op(self._klok() - self._cyclus_t0)
+        self._fase, self._fase_rest = st.fase, st.rest
+        if self._uitgesteld and st.fase not in (ritme.FASE_IN, ritme.FASE_UIT):
+            self.refresh()              # de hertekening die tijdens de fade moest wachten (zet de laag zelf neer)
+            return
+        if self._laag is None:
+            return
+        if abs(st.dekking - self._dekking) >= 0.01 or (st.dekking in (0.0, 1.0) and st.dekking != self._dekking):
+            self._zet(st.dekking)
+
+    def _doel_dekking(self) -> float:
+        """Hoe zichtbaar de laag nu hoort te zijn: bij 'af en toe' volgens het ritme, anders helemaal."""
+        if not self.af_en_toe:
+            return 1.0
+        st = ritme.stand_op(self._klok() - self._cyclus_t0)
+        self._fase, self._fase_rest = st.fase, st.rest
+        return st.dekking
+
+    def _zet(self, dekking: float) -> None:
+        """De laag met deze dekking in mpv zetten; 0 haalt hem weg."""
+        if self._laag is None or dekking <= 0.001:
             if self._getoond:
                 self.ctrl.set_overlay(None)
-                self._getoond = False
+            self._getoond = False
+            self._dekking = 0.0
+            return
+        self.ctrl.set_overlay(met_dekking(self._laag, dekking))
+        self._getoond = True
+        self._dekking = min(1.0, dekking)
+
+    # ── tekenen ─────────────────────────────────────────────────────────
+    def refresh(self, uitstellen: bool = False) -> None:
+        """De laag opnieuw tekenen en neerzetten. `uitstellen`: niet midden in een fade (tekenen kost
+        even en dan stottert het faden); het gebeurt dan zodra de fade klaar is."""
+        if uitstellen and self.af_en_toe and self._fase in (ritme.FASE_IN, ritme.FASE_UIT):
+            self._uitgesteld = True
+            return
+        self._uitgesteld = False
+        if not (self.aan and self._actief and self._w > 0):
+            self._laag = None
+            self._zet(0.0)
             return
         self._minuut = datetime.now().strftime("%H:%M")
-        lijst = None
-        if self.dagen is not None:
-            lijst = stel_lijst_samen(self.dagen, modus=self.instellingen["modus"], nu=self._minuut,
-                                     geschiedenis=int(self.instellingen["geschiedenis"]))
-            self.titel, self.aantal = lijst.titel, len(lijst.films)
+        if self.dagen is None:
+            # het programma wordt nog opgehaald: er is nog niets te tonen (de film blijft schoon)
+            self._laag = None
+            self.rects = {}
+            self._zet(0.0)
+            return
+        lijst = stel_lijst_samen(self.dagen, modus=self.instellingen["modus"], nu=self._minuut,
+                                 geschiedenis=int(self.instellingen["geschiedenis"]))
+        self.titel, self.aantal = lijst.titel, len(lijst.films)
         t = time.perf_counter()
         uit = render(lijst, self._w, self._h, uitlijning=self.instellingen["uitlijning"])
-        self.ctrl.set_overlay(uit.image)
-        self._getoond = True
+        self._laag = uit.image
         self.rects = uit.rects
+        self._zet(self._doel_dekking())
         self._maak_preview(uit.image)
         _log.debug("tekstlaag getekend %dx%d in %.0f ms", self._w, self._h, (time.perf_counter() - t) * 1000)
 
@@ -176,10 +275,16 @@ class Tekstlaag(QObject):
             programma = "laden" if self.aan else ""
         else:
             programma = "ok" if self.dagen else "fout"
+        klaar = self._laag is not None
+        ritme_loopt = self.af_en_toe and klaar      # zonder film of zonder programma is er geen ritme te melden
         st = {**self.instellingen, "programma": programma, "films": self.aantal if self.dagen else 0,
               "titel": self.titel if self.dagen else "", "opgehaald": int(self.opgehaald),
-              "zichtbaar": self._getoond, "rects": self.rects if self._getoond else {},
+              "zichtbaar": self._getoond,           # staat er nu tekst op het scherm
+              "klaar": klaar,                       # is de laag getekend (dan kloppen rects en miniatuur)
+              "fase": self._fase if ritme_loopt else "",
+              "fase_rest": int(round(self._fase_rest)) if ritme_loopt else 0,
+              "rects": self.rects if klaar else {},
               "preview_at": int(self._preview_at)}
-        if self._getoond and self._preview_b64 and time.time() - self._preview_at < PREVIEW_FRESH_S:
+        if klaar and self._preview_b64 and time.time() - self._preview_at < PREVIEW_FRESH_S:
             st["preview"] = self._preview_b64
         return st

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from cineplayer.config import State, load_config
+from cineplayer.config import State, load_config, parse_overlay
 from cineplayer.remote import RemoteError, post_status
 
 
@@ -36,6 +36,15 @@ def test_state_roundtrip(tmp_path: Path) -> None:
     assert (back.overlay["aan"], back.overlay["modus"], back.overlay["geschiedenis"]) == (True, "avond", 45)
     assert back.overlay["uitlijning"]["titel"] == {"x": 0, "y": 3, "s": 60}     # standaard aangevuld
     assert State.load(tmp_path / "ontbreekt.json").seq == -1
+
+
+def test_overlay_stand_af_en_toe_en_oude_panelen() -> None:
+    assert parse_overlay(None)["af_en_toe"] is False
+    assert parse_overlay({"aan": True, "af_en_toe": True})["af_en_toe"] is True
+    assert parse_overlay({"aan": True})["af_en_toe"] is False        # paneel van vóór 'af en toe': gewoon aan
+    assert parse_overlay({"aan": True, "af_en_toe": "ja"})["af_en_toe"] is True
+    back = State(overlay={"aan": True, "af_en_toe": True}).overlay   # en het blijft bewaard in state.json
+    assert back["af_en_toe"] is True
 
 
 class _Handler(BaseHTTPRequestHandler):

@@ -2,7 +2,7 @@
 
 Dit bestand reist mee met de repository, zodat een Claude op een andere computer na een clone
 meteen weet wat de bedoeling is, wat er besproken en besloten is, en wat er nog ligt.
-Houd het bij: zie "Dit bestand bijhouden" onderaan. Laatst bijgewerkt: 14 november 2026.
+Houd het bij: zie "Dit bestand bijhouden" onderaan. Laatst bijgewerkt: 22 november 2026.
 
 ## 1. Wat dit is
 
@@ -61,9 +61,17 @@ de lobby-website.
 
 - Eén film in oneindige herhaling, of een **speellijst**: films achter elkaar, daarna opnieuw.
 - Per film en per speellijst onthouden waar hij was; verder na wisselen en na een herstart.
-- Vanaf het paneel: film of speellijst kiezen, Vorige, Volgende, +30 s, videomap opnieuw lezen.
-- **Tekstlaag**: aan/uit, modus (aanstaande film fel, avond, alles even wit), filmgeschiedenis in
-  minuten, en uitlijnen van Geheel, Titel en Lijst. De speler stuurt een miniatuur terug.
+- Vanaf het paneel: film of speellijst kiezen, Vorige, Volgende, +30 s, springen naar een tijd in
+  de film (in minuten, of m:ss), videomap opnieuw lezen. Het paneel toont de voortgang als balk,
+  met de verstreken en de resterende tijd.
+- **Een losse film herhaalt zichzelf**; alleen een speellijst loopt door naar de volgende film.
+  Een film uit de map volgt dus niet vanzelf op een andere (wel met Volgende op het paneel).
+- **Tekstlaag**: uit, aan, of **af en toe** (30 seconden de film schoon, dan faadt de tekst in,
+  blijft 30 seconden staan en faadt weer weg, steeds opnieuw; na het kiezen van een film of
+  speellijst begint hij schoon),
+  modus (aanstaande film fel, avond, alles even wit), filmgeschiedenis in minuten, en uitlijnen
+  van Geheel, Titel en Lijst. De speler stuurt een miniatuur terug. Er ligt geen donkere laag
+  over de film: alleen de letters met hun schaduw.
 - **Meerdere laptops**: elke speler meldt zich met een naam (`player_id`, standaard de hostnaam).
 - **Kruisje** (verschijnt drie seconden bij muisbeweging): stopt de speler en toont een klein
   **instellingenvenster** met videomap, paneelgegevens, import van speellijsten
@@ -89,7 +97,7 @@ Status (zie `KioskWindow.status_snapshot`):
 | `playlists` | lijst `{name, count, missing}` van de speellijsten op deze laptop |
 | `videos` | alle films in de videomap, relatieve paden met `/` |
 | `position`, `duration`, `paused` | voortgang in seconden |
-| `overlay` | stand van de tekstlaag, plus `programma` (ok/fout/laden), `films`, `titel`, `zichtbaar`, `rects`, `preview_at`, en soms `preview` (JPEG in base64) |
+| `overlay` | stand van de tekstlaag (`aan`, `af_en_toe`, `modus`, …), plus `programma` (ok/fout/laden), `films`, `titel`, `zichtbaar` (staat er nu tekst op het scherm), `klaar` (laag getekend: `rects` en miniatuur kloppen), `fase` en `fase_rest` (alleen bij 'af en toe': verborgen/in/zichtbaar/uit en de seconden tot de volgende fase), `rects`, `preview_at`, en soms `preview` (JPEG in base64) |
 | `settings_open` | true als het instellingenvenster open staat |
 | `error` | foutmelding voor het paneel, of leeg |
 | `hostname`, `version`, `videos_dir`, `seq_applied` | ter informatie |
@@ -102,10 +110,10 @@ Opdracht (zie `KioskWindow.apply_command`):
   "video": "map/film.mp4",
   "playlist": null,
   "skip": {"n": 0, "delta": 0},
-  "seek": {"n": 3, "delta": 30},
+  "seek": {"n": 3, "delta": 30, "naar": null},
   "rescan": 0,
   "overlay": {
-    "aan": true, "modus": "highlight", "geschiedenis": 30,
+    "aan": true, "af_en_toe": false, "modus": "highlight", "geschiedenis": 30,
     "uitlijning": {"geheel": {"x": 0, "y": 7, "s": 95}, "titel": {"x": 0, "y": 3, "s": 60}, "lijst": {"x": 1, "y": 0, "s": 55}}
   }
 }
@@ -118,6 +126,13 @@ Opdracht (zie `KioskWindow.apply_command`):
 - `seek`, `skip` en `rescan` zijn tellers: de speler handelt als `n` (of het getal) verandert.
   Bij het eerste contact na een start (`state.seq`, `seek_n`, `skip_n` zijn dan -1) neemt hij de
   tellers alleen over, zodat een oude klik niet opnieuw wordt uitgevoerd.
+- `seek.naar` (seconden vanaf het begin van de film) is een sprong naar een vast moment; `delta` is
+  dan 0. Is `naar` leeg, dan is het een sprong van `delta` seconden. Een speler van vóór `naar`
+  doet bij een vaste sprong niets.
+- `aan` + `af_en_toe` samen zijn de stand 'af en toe'; `aan` alleen is aan, `aan: false` is uit.
+  Zo laat een speler van vóór deze stand de tekst bij 'af en toe' gewoon aan staan, en geeft een
+  paneel van ervoor (zonder `af_en_toe`) gewoon aan of uit. Het paneel stuurt bij `cmd: overlay`
+  een `stand` (`uit`, `aan` of `af_en_toe`); de server zet dat om naar `aan` en `af_en_toe`.
 - `modus`: `highlight`, `avond` of `gewoon`. `uitlijning`: x en y in procent van het scherm
   (-60..60), s is schaal in procent (20..400). De standaard is de stand van de lobby-website.
 
@@ -138,13 +153,14 @@ cineplayer/
   controller.py          libmpv: play, play_list, step, seek, hervatten, set_overlay
   programma.py           feed lab-1.nl/list2 lezen; lijst, titel en highlight zoals index.php van de site
   overlay.py             tekstlaag tekenen als QImage: Bebas Neue, maten uit de CSS van de site
-  tekstlaag.py           tekstlaag bijhouden: feed per minuut, hertekenen, miniatuur, in mpv zetten
+  tekstlaag.py           tekstlaag bijhouden: feed per minuut, hertekenen, miniatuur, in mpv zetten, faden
+  ritme.py               ritme van de stand 'af en toe': fase en dekking op tijdstip t (geen Qt)
   playlists.py           speellijstbestanden lezen, bewaren in playlists/, films opzoeken
   main_window.py         KioskWindow: alles aan elkaar; opdrachten toepassen; status
   settings_window.py     het kleine instellingenvenster na het kruisje
 fonts/                   Bebas Neue en Unibody 8 Pro (van de lobby-website)
 tools/dev_server.py      bootst api.php na op poort 8765, zonder login, meerdere spelers
-tests/                   pytest: library, config, verbinding, programma-logica, speellijsten
+tests/                   pytest: library, config, verbinding, programma-logica, speellijsten, tekstlaag, ritme, opdrachten
 ```
 
 Niet in git, per laptop: `settings.json` (kopieer `settings.example.json`), `state.json`,
@@ -154,7 +170,10 @@ Niet in git, per laptop: `settings.json` (kopieer `settings.example.json`), `sta
 
 1. Python 3.11 of nieuwer, `pip install -r requirements.txt`.
 2. `libmpv-2.dll` in `C:\mpv\` of naast `player.py`
-   (https://sourceforge.net/projects/mpv-player-windows/files/libmpv/).
+   (https://sourceforge.net/projects/mpv-player-windows/files/libmpv/). Neem de **nieuwste**
+   `mpv-dev-x86_64-<datum>-git-<hash>.7z` (de gewone `x86_64`; `v3` vraagt een nieuwere processor,
+   `i686` is 32 bits) en pak er `libmpv-2.dll` uit. Een build van 18 juni 2023 liet de speler
+   crashen (zie hoofdstuk 8 en 9). Controleer na het kopiëren de datum van het bestand.
 3. `copy settings.example.json settings.json` en de API-sleutel invullen. Dat kan ook in het
    instellingenvenster: start de speler, klik het kruisje, vul Paneel in.
 4. `python player.py`. De laptop verschijnt links op het paneel onder zijn hostnaam, of onder
@@ -206,6 +225,28 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
 - **Speellijsten komen van de laptop zelf**, via import in het instellingenvenster. Het oude idee
   "een submap is een speellijst" is niet gebouwd.
 - **Een nieuwe laptop erft alleen de tekstlaag-instellingen**, niet de film van een andere laptop.
+- **Hardware-decoderen staat uit** (`hwdec="no"` in `controller.py`; commit "hardware uit", 22 november).
+  Op een laptop crashte de speler stil, een paar seconden na de start, met een film uit
+  `Animations\Cartoons`: `libmpv-2.dll` (build van 18 juni 2023) gaf steeds op hetzelfde adres een
+  toegangsschending (0xc0000005). Met hardware-decoderen uit draait dezelfde film goed. Nu decodeert
+  de processor: voor gewone 1080p-films geen probleem, bij zware films (4K, HEVC) kan het haperen.
+  Terugzetten naar `auto-safe` kan, maar test dat eerst met een recente libmpv op die laptop. Er is
+  geen instelling voor; het staat in de code.
+- **Geen donkere laag over de film** (22 november, op verzoek van de eigenaar). De lobby-website
+  legt 50 % zwart over de film; de speler doet dat niet. De film blijft helemaal schoon en de
+  schaduw op de letters geeft de leesbaarheid (`dim=0.0` in `overlay.py`). Gevolg, vooral op een
+  lichte film: de gedimde tinten (hl1, hl2 en vooral 'mat': 24 % wit zonder schaduw) zijn zwak.
+  Is dat op de echte schermen te weinig, versterk dan de schaduw (nog niet gedaan) en niet de
+  donkere laag.
+- **Tekstlaag 'af en toe'** (22 november): 30 seconden de film schoon, 1,5 s faden in, 30 seconden
+  tekst, 1,5 s faden uit, steeds opnieuw (`ritme.py`). Wordt er een film of speellijst gestart
+  (ook: dezelfde film opnieuw gekozen), dan begint het ritme met het schone stuk. Bij de overgang
+  naar de volgende film binnen een speellijst en bij het herhalen van een film loopt het ritme
+  gewoon door: dat regelt mpv zelf en de tekstlaag merkt er niets van. Zo is het niet gevraagd
+  maar ook niet afgewezen. Schakelt het paneel van aan naar 'af en toe', dan blijft de tekst eerst
+  30 seconden staan.
+  mpv kan een overlay niet doorzichtig maken, dus de speler zet de laag tijdens het faden twintig
+  keer per seconde opnieuw neer met een andere dekking. De getallen (30/30/1,5) zijn constanten.
 
 ## 9. Valkuilen in de techniek
 
@@ -233,6 +274,19 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
   bestand `player.log` is wel goed (UTF-8).
 - Git Bash op Windows: een heredoc met een apostrof in de tekst breekt. Schrijf een script naar
   een bestand en voer dat uit.
+- **Faden en tekenen**: tijdens een fade mag de laag niet opnieuw getekend worden. De blur kost op
+  een trage laptop tot enkele seconden en dan stottert het faden. `Tekstlaag.refresh(uitstellen=True)`
+  wacht daarom tot de fade klaar is (minuutwissel en binnenkomend programma gebruiken dat).
+- **Stille stop zonder foutmelding** is bijna altijd een crash in native code (libmpv, Qt of de
+  videokaart): een Python-fout laat in cmd altijd een traceback zien. Zo zoek je de oorzaak:
+  (1) start met `python -X faulthandler player.py`. De regels `Windows fatal exception: code
+  0xe24c4a02` aan het begin zijn onschuldig (LuaJIT in mpv; faulthandler meldt ook afgevangen
+  uitzonderingen). Het blok `access violation` is de echte crash; staat er geen 'Current thread'
+  bij, dan zat de crash in een draad buiten Python. (2) Windows legt de crash vast:
+  `powershell -NoProfile -Command "Get-WinEvent -FilterHashtable @{LogName='Application';Id=1000} -MaxEvents 3 | Format-List TimeCreated,Message"`
+  toont 'Faulting module name' en 'Fault offset'. Steeds dezelfde offset is een vaste fout; de
+  'time stamp' van een dll is de bouwdatum (hex, seconden sinds 1970). Zo bleek op 22 november
+  `libmpv-2.dll` van juni 2023 de boosdoener.
 
 ## 10. Wat er nog ligt
 
@@ -242,17 +296,27 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
    time-out van de feed van 3 naar 10 seconden en na een mislukking elke 10 seconden opnieuw;
    zonder programma geen tekst tonen in plaats van een foutregel; een crashlogboek
    (`faulthandler` en `sys.excepthook` naar `player.log`).
-2. **Onverklaarde stop.** Op diezelfde laptop stond na die waarschuwing meteen de prompt terug,
-   zonder de logregel "afgesloten". Niet te reproduceren. Vraag om `player.log` van die laptop en
-   of hij zelf is gesloten.
+2. **Onverklaarde stop, waarschijnlijk dezelfde oorzaak als de libmpv-crash van 22 november.** Op
+   diezelfde laptop stond na die waarschuwing meteen de prompt terug, zonder de logregel
+   "afgesloten"; ook toen kwam de stop vlak nadat het programma binnenkwam. Controleer op
+   NINTENDO-CORNER en SCENE-CORNER de datum van `libmpv-2.dll` (rechtsklik, Eigenschappen) en of de
+   speler met de huidige code (hardware-decoderen uit) niet meer wegvalt. Haal dan dit punt weg.
+   Overweeg een recente libmpv op alle laptops (hoofdstuk 6).
 3. **Echte speellijst van Media Player Classic nog niet gezien.** De import is getest met zelf
    gemaakte bestanden. Vraag om één echt `.mpcpl`-bestand en controleer het formaat.
 4. **Knop "tekst voor alle schermen tegelijk"** op het paneel. De API kan het al.
 5. **Effecten van de lobby-website** op de tekstlaag. Uitgesteld door de eigenaar.
 6. **Terugvallen op de eerste film** als de gekozen film ontbreekt. Aangeboden, niet gevraagd.
 7. **Hosting bijwerken.** Na 14 november zijn `lib.php`, `api.php` en `index.php` gewijzigd
-   (speellijsten, nieuwe laptop erft geen film). Controleer met curl of ze op de hosting staan:
-   de opdracht moet de velden `playlist` en `skip` bevatten.
+   (speellijsten, nieuwe laptop erft geen film), en op 22 november opnieuw (stand 'af en toe',
+   springen naar een tijd, voortgangsbalk). Controleer met curl of ze op de hosting staan: de
+   opdracht moet de velden `playlist`, `skip`, `overlay.af_en_toe` en `seek.naar` bevatten. Speler
+   en paneel van verschillende versies werken samen (hoofdstuk 4); alleen 'af en toe' en springen
+   naar een tijd doen dan gewoon aan of niets.
+8. **Doorspelen naar de volgende film in de map.** De eigenaar ging er op 22 november van uit dat
+   de speler na een film de volgende uit de map speelt. Nu herhaalt een losse film zichzelf en
+   loopt alleen een speellijst door. Voorstel: 'hele map' (en per submap) als vaste speellijst
+   aanbieden, met dezelfde machine als de geïmporteerde speellijsten. Nog niet akkoord.
 
 ## 11. Dit bestand bijhouden
 

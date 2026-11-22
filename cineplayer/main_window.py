@@ -442,6 +442,18 @@ class KioskWindow(QMainWindow):
         except (TypeError, ValueError):
             return 0, 0.0
 
+    @staticmethod
+    def _seek_naar(cmd: dict) -> float | None:
+        """Vast moment (seconden vanaf het begin van de film) uit een spring-opdracht, of None bij een gewone sprong."""
+        d = cmd.get("seek")
+        if not isinstance(d, dict):
+            return None
+        try:
+            v = d.get("naar")
+            return None if v is None else max(0.0, float(v))
+        except (TypeError, ValueError):
+            return None
+
     def apply_command(self, cmd: dict) -> None:
         """Opdracht van het paneel toepassen. `seq` verandert bij elke klik op het paneel;
         dezelfde video opnieuw kiezen start hem dan opnieuw. Bij de eerste poll na een
@@ -471,14 +483,18 @@ class KioskWindow(QMainWindow):
             self.rescan()
             self._refresh_playlists()
 
-        # Springen (+30 s e.d.): elke klik op het paneel verhoogt seek.n; na een herstart niet herhalen
+        # Springen (+30 s e.d., of naar een vast moment): elke klik op het paneel verhoogt seek.n; na een herstart niet herhalen
         seek_n, seek_delta = self._counter(cmd, "seek")
+        seek_naar = self._seek_naar(cmd)
         if self.state.seek_n < 0:
             self.state.seek_n = seek_n
         elif seek_n != self.state.seek_n:
             self.state.seek_n = seek_n
             bijzaak = True
-            if seek_delta and self.ctrl.seek(seek_delta):
+            if seek_naar is not None:
+                if self.ctrl.seek_naar(seek_naar):
+                    _log.info("spring naar %d:%02d", int(seek_naar) // 60, int(seek_naar) % 60)
+            elif seek_delta and self.ctrl.seek(seek_delta):
                 _log.info("spring %+.0f s", seek_delta)
 
         # Vorige/volgende binnen een speellijst: zelfde principe met skip.n

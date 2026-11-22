@@ -37,7 +37,7 @@ DEFAULT_UITLIJNING: dict[str, dict[str, float]] = {
     "titel": {"x": 0, "y": 3, "s": 60},
     "lijst": {"x": 1, "y": 0, "s": 55},
 }
-DEFAULT_OVERLAY: dict[str, Any] = {"aan": False, "modus": "highlight", "geschiedenis": 30,
+DEFAULT_OVERLAY: dict[str, Any] = {"aan": False, "af_en_toe": False, "modus": "highlight", "geschiedenis": 30,
                                    "uitlijning": {k: dict(v) for k, v in DEFAULT_UITLIJNING.items()}}
 
 
@@ -65,7 +65,9 @@ def parse_overlay(v: Any, basis_uitlijning: dict[str, dict[str, float]] | None =
     except (TypeError, ValueError):
         geschiedenis = 30
     modus = d.get("modus")
+    # aan + af_en_toe = de stand 'af en toe' (ritme.py); een paneel zonder dit veld geeft gewoon aan of uit
     return {"aan": bool(d.get("aan", False)),
+            "af_en_toe": bool(d.get("af_en_toe", False)),
             "modus": modus if modus in MODI else "highlight",
             "geschiedenis": geschiedenis,
             "uitlijning": uitlijning_van(d.get("uitlijning"), basis_uitlijning)}

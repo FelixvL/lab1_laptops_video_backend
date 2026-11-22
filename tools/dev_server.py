@@ -13,7 +13,9 @@ Opdrachten geven (geen login nodig, alleen lokaal):
   curl -X POST "http://127.0.0.1:8765/api.php?action=command" -d '{"cmd":"next"}'
   curl -X POST "http://127.0.0.1:8765/api.php?action=command" -d '{"cmd":"playlist","name":"Avond"}'
   curl -X POST "http://127.0.0.1:8765/api.php?action=command" -d '{"cmd":"seek","delta":30}'
-  curl -X POST "http://127.0.0.1:8765/api.php?action=command" -d '{"cmd":"overlay","aan":true,"modus":"avond","geschiedenis":30}'
+  curl -X POST "http://127.0.0.1:8765/api.php?action=command" -d '{"cmd":"seek","naar":5100}'   (seconden vanaf het begin)
+  curl -X POST "http://127.0.0.1:8765/api.php?action=command" -d '{"cmd":"overlay","stand":"aan","modus":"avond","geschiedenis":30}'
+  curl -X POST "http://127.0.0.1:8765/api.php?action=command" -d '{"cmd":"overlay","stand":"af_en_toe"}'   (uit | aan | af_en_toe)
   curl -X POST "http://127.0.0.1:8765/api.php?action=command" -d '{"cmd":"uitlijnen","element":"titel","dy":-0.5}'
   curl        "http://127.0.0.1:8765/api.php?action=players"
   curl        "http://127.0.0.1:8765/api.php?action=status&player=lp"
@@ -39,7 +41,7 @@ API_KEY = json.loads((Path(__file__).resolve().parent.parent / "settings.json").
 
 DEFAULT_COMMAND: dict = {"seq": 0, "video": None, "playlist": None, "rescan": 0, "issued_at": 0,
                          "seek": {"n": 0, "delta": 0}, "skip": {"n": 0, "delta": 0},
-                         "overlay": {"aan": False, "modus": "highlight", "geschiedenis": 30,
+                         "overlay": {"aan": False, "af_en_toe": False, "modus": "highlight", "geschiedenis": 30,
                                      "uitlijning": {"geheel": {"x": 0, "y": 7, "s": 95}, "titel": {"x": 0, "y": 3, "s": 60},
                                                     "lijst": {"x": 1, "y": 0, "s": 55}}}}
 _lock = threading.Lock()
@@ -155,11 +157,18 @@ class Handler(BaseHTTPRequestHandler):
                 elif c == "seek":
                     sk = _command.setdefault("seek", {"n": 0, "delta": 0})
                     sk["n"] = int(sk.get("n", 0)) + 1
-                    sk["delta"] = max(-600, min(600, int(body.get("delta", 30))))
+                    if body.get("naar") is not None:        # naar een vast moment, seconden vanaf het begin
+                        sk["delta"], sk["naar"] = 0, max(0.0, min(86400.0, round(float(body["naar"]), 1)))
+                    else:
+                        sk["delta"], sk["naar"] = max(-600, min(600, int(body.get("delta", 30)))), None
                 elif c == "overlay":
                     ov = _command["overlay"]
-                    if "aan" in body:
+                    if body.get("stand") in ("uit", "aan", "af_en_toe"):
+                        ov["aan"] = body["stand"] != "uit"
+                        ov["af_en_toe"] = body["stand"] == "af_en_toe"
+                    elif "aan" in body:                     # oude manier: alleen aan of uit
                         ov["aan"] = bool(body["aan"])
+                        ov["af_en_toe"] = False
                     if body.get("modus") in ("highlight", "avond", "gewoon"):
                         ov["modus"] = body["modus"]
                     if "geschiedenis" in body:

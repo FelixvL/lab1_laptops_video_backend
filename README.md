@@ -21,13 +21,14 @@ cineplayer/
   playlists.py         speellijsten importeren (.mpcpl, .m3u, .m3u8, .pls), bewaren, films opzoeken
   programma.py         filmprogramma van lab-1.nl/list2: feed lezen, lijst + highlight zoals de site
   overlay.py           tekstlaag tekenen (Bebas Neue, maten uit de CSS van de site) als QImage
-  tekstlaag.py         tekstlaag bijhouden: ophalen per minuut, hertekenen, in mpv zetten
+  tekstlaag.py         tekstlaag bijhouden: ophalen per minuut, hertekenen, in mpv zetten, faden
+  ritme.py             ritme van de stand 'af en toe': 30 s film schoon, 30 s tekst, met fade
   main_window.py       kioskvenster: rustscherm / video, opdrachten toepassen
   settings_window.py   klein instellingenvenster na het kruisje: videomap, paneel, speellijsten
 fonts/                 Bebas Neue en Unibody 8 Pro (uit de lobby-website)
 playlists/             geïmporteerde speellijsten (per laptop, niet in git)
 tools/dev_server.py    lokale nabootsing van php/api.php om zonder hosting te testen
-tests/                 pytest voor library, config en de verbinding
+tests/                 pytest voor library, config, verbinding, tekstlaag en ritme
 videos/                de video's (twee testvideo's meegeleverd)
 ```
 

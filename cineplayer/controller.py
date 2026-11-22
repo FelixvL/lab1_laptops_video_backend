@@ -34,7 +34,7 @@ class PlayerController(QObject):
         self.mpv = mpv.MPV(
             log_handler=self._on_log, loglevel="error",
             input_default_bindings=False, input_vo_keyboard=False, osc=False,
-            hwdec="no",     # PROEF: hardware-decoderen uit (stille crash in mpv/videokaart onderzoeken)
+            hwdec="no",     # bewust uit: libmpv (juni 2023) crashte met hardware-decoderen, zie CLAUDE.md hoofdstuk 8
         )
         self.mpv["keep-open"] = True
         self.mpv["loop-file"] = "inf"
@@ -164,6 +164,22 @@ class PlayerController(QObject):
             return True
         except Exception as e:  # noqa: BLE001
             _log.warning("seek %s: %s", delta, e)
+            return False
+
+    def seek_naar(self, seconds: float) -> bool:
+        """Naar dit moment in de lopende film springen (seconden vanaf het begin), bijvoorbeeld om
+        te kijken wat er aan het eind van een film gebeurt."""
+        if not self.path:
+            return False
+        try:
+            self.mpv.command("seek", max(0.0, float(seconds)), "absolute+exact")
+            # Gelukt: een nog lopend 'verder waar hij was' mag dit niet meer overschrijven, en de pauze
+            # die daarbij hoort moet eraf. Mislukt het (film nog niet geladen), dan blijft dat hervatten staan.
+            self._pending_start = 0.0
+            self.mpv.pause = False
+            return True
+        except Exception as e:  # noqa: BLE001
+            _log.warning("spring naar %s: %s", seconds, e)
             return False
 
     # ── tekstlaag ───────────────────────────────────────────────────────

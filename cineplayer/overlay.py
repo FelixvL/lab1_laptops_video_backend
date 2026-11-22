@@ -1,10 +1,12 @@
 """
 CinePlayer — de tekstlaag over de video, getekend met Qt.
 
-Zelfde opmaak als de lobby-website (index.php): donkere laag van 50 %, titel in
-Bebas Neue Bold met witte onderstreep, daaronder de tabel tijd / titel / zaal met
-letterschaduw en de highlight-tinten. Alle maten volgen de CSS van de site, met
-`vw`/`vh` = 1 % van de schermbreedte/-hoogte en `rem` = 16 px:
+Zelfde opmaak als de lobby-website (index.php), maar zonder de donkere laag van 50 % die de
+site over de film legt: de film blijft helemaal schoon en de letterschaduw geeft de
+leesbaarheid (wens van de eigenaar, 22 november 2026). Titel in Bebas Neue Bold met witte
+onderstreep, daaronder de tabel tijd / titel / zaal met letterschaduw en de highlight-tinten.
+Alle maten volgen de CSS van de site, met `vw`/`vh` = 1 % van de schermbreedte/-hoogte en
+`rem` = 16 px:
 
     --basis   = clamp(2rem, 6vw, 5.5rem)        titel = 1,61 × basis, rijen = basis
     main      padding 5vh 6vw                   .lijst margin-top 4.5vh
@@ -146,20 +148,36 @@ def _draw_shadow(canvas: QImage, teksten: list[_Tekst], em: float, clip: QRectF 
     p.end()
 
 
+def met_dekking(laag: QImage, dekking: float) -> QImage:
+    """Dezelfde laag, maar doorzichtiger: dekking 1 = ongewijzigd, 0 = onzichtbaar. Voor het faden:
+    mpv kan een overlay zelf niet doorzichtig maken, dus de speler zet telkens een nieuwe versie neer."""
+    dekking = max(0.0, min(1.0, dekking))
+    if dekking >= 0.999:
+        return laag
+    uit = QImage(laag.size(), QImage.Format.Format_ARGB32_Premultiplied)
+    uit.fill(Qt.GlobalColor.transparent)
+    p = QPainter(uit)
+    p.setOpacity(dekking)
+    p.drawImage(0, 0, laag)
+    p.end()
+    return uit
+
+
 @dataclass
 class Rendered:
     image: QImage
     rects: dict[str, dict[str, float]]      # per element {x, y, w, h} als fractie van het beeld
 
 
-def render_overlay(lijst: Lijst | None, w: int, h: int, *, dim: float = 0.5,
+def render_overlay(lijst: Lijst | None, w: int, h: int, *, dim: float = 0.0,
                    uitlijning: dict[str, dict[str, float]] | None = None) -> QImage:
     return render(lijst, w, h, dim=dim, uitlijning=uitlijning).image
 
 
-def render(lijst: Lijst | None, w: int, h: int, *, dim: float = 0.5,
+def render(lijst: Lijst | None, w: int, h: int, *, dim: float = 0.0,
            uitlijning: dict[str, dict[str, float]] | None = None) -> Rendered:
-    """De complete laag voor een beeld van w × h pixels. `lijst` None = alleen de donkere laag."""
+    """De complete laag voor een beeld van w × h pixels. `lijst` None = een lege, doorzichtige laag.
+    `dim` is een zwarte laag over het hele beeld; standaard 0: de film blijft schoon."""
     img = QImage(max(1, w), max(1, h), QImage.Format.Format_ARGB32_Premultiplied)
     img.fill(QColor(0, 0, 0, round(255 * dim)))
     if lijst is None:
