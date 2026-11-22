@@ -34,7 +34,7 @@ class PlayerController(QObject):
         self.mpv = mpv.MPV(
             log_handler=self._on_log, loglevel="error",
             input_default_bindings=False, input_vo_keyboard=False, osc=False,
-            hwdec="auto-safe",
+            hwdec="no",     # PROEF: hardware-decoderen uit (stille crash in mpv/videokaart onderzoeken)
         )
         self.mpv["keep-open"] = True
         self.mpv["loop-file"] = "inf"
