@@ -3,6 +3,7 @@ CinePlayer — het kleine instellingenvenster.
 
 Blijft over als je de fullscreen speler sluit met het kruisje. Hier kun je:
   - de videomap kiezen (waar de films staan),
+  - kiezen op welk scherm de speler komt,
   - de naam op het paneel, het adres van api.php en de API-sleutel wijzigen,
   - speellijsten importeren (Media Player Classic .mpcpl, .m3u, .m3u8, .pls) of verwijderen,
   - de speler weer (fullscreen) starten, of het programma echt afsluiten.
@@ -16,8 +17,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import (QCheckBox, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QInputDialog, QLabel,
-                             QLineEdit, QListWidget, QMessageBox, QPushButton, QVBoxLayout, QWidget)
+from PyQt6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QInputDialog,
+                             QLabel, QLineEdit, QListWidget, QMessageBox, QPushButton, QVBoxLayout, QWidget)
 
 from .playlists import FILE_FILTER
 
@@ -67,6 +68,19 @@ class SettingsWindow(QWidget):
         self.lbl_videos = QLabel("")
         self.lbl_videos.setObjectName("stand")
         lay.addWidget(self.lbl_videos)
+        root.addWidget(box)
+
+        # ── scherm ──
+        box = QGroupBox("Scherm")
+        lay = QVBoxLayout(box)
+        self.cmb_scherm = QComboBox()
+        self.cmb_scherm.activated.connect(self._kies_scherm)
+        lay.addWidget(self.cmb_scherm)
+        hint = QLabel("Op dit scherm komt de speler fullscreen. Automatisch = het scherm waar het cmd-venster "
+                      "stond toen je de speler startte. Geldt vanaf de volgende keer Start speler.")
+        hint.setObjectName("hint")
+        hint.setWordWrap(True)
+        lay.addWidget(hint)
         root.addWidget(box)
 
         # ── paneel ──
@@ -142,8 +156,22 @@ class SettingsWindow(QWidget):
         self.ed_name.setText(cfg.player_id)
         self.ed_url.setText(cfg.server_url)
         self.ed_key.setText(cfg.api_key)
+        self.refresh_schermen()
         self.refresh_status()
         self.refresh_lists()
+
+    def refresh_schermen(self) -> None:
+        """De aangesloten schermen in de keuzelijst, met de huidige instelling geselecteerd."""
+        from .scherm import keuzes
+        self.cmb_scherm.clear()
+        for tekst, waarde in keuzes():
+            self.cmb_scherm.addItem(tekst, waarde)
+        huidig = self.owner.cfg.scherm
+        i = self.cmb_scherm.findData(huidig)
+        if i < 0 and huidig:
+            self.cmb_scherm.addItem(f"Ingesteld: {huidig} (nu niet aangesloten)", huidig)
+            i = self.cmb_scherm.count() - 1
+        self.cmb_scherm.setCurrentIndex(max(0, i))
 
     def refresh_status(self) -> None:
         n = len(self.owner.videos)
@@ -172,6 +200,9 @@ class SettingsWindow(QWidget):
         path = QFileDialog.getExistingDirectory(self, "Kies de map met video's", start)
         if path:
             self.apply_videos_dir(path)
+
+    def _kies_scherm(self, index: int) -> None:
+        self.owner.set_scherm(str(self.cmb_scherm.itemData(index) or ""))
 
     def apply_videos_dir(self, path: str) -> None:
         self.owner.set_videos_dir(path)

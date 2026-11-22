@@ -38,6 +38,7 @@ from .controller import PlayerController
 from .library import resolve_video, scan_videos
 from .playlists import Playlist, basename_index, delete_playlist, import_playlist, load_playlists
 from .remote import Poller
+from .scherm import kies_scherm
 from .tekstlaag import Tekstlaag
 
 _log = logging.getLogger("cineplayer.window")
@@ -125,6 +126,7 @@ class KioskWindow(QMainWindow):
         self._list_files: list[Path] = []       # de films die mpv nu achter elkaar speelt (speellijst of de map)
         self._list_index = -1
         self._map_rel: list[str] = []           # als de map doorspeelt: dezelfde films als relatief pad (anders leeg)
+        self._scherm_gelogd = ""
         self._online = False
         self._last_error = ""
         self._current_video_abs = ""            # pad van de film die speelt, of LIST_PREFIX + naam
@@ -228,6 +230,21 @@ class KioskWindow(QMainWindow):
         QTimer.singleShot(0, self._after_show)
 
     def _show_player(self) -> None:
+        """De speler tonen op het gekozen scherm (instelling 'scherm', zie scherm.py)."""
+        doel, uitleg = kies_scherm(self.cfg.scherm)
+        if doel is not None:
+            if self.windowState() & Qt.WindowState.WindowFullScreen:
+                self.setWindowState(Qt.WindowState.WindowNoState)   # anders blijft hij op het oude scherm
+            if hasattr(self, "setScreen"):
+                self.setScreen(doel)
+            geo = doel.geometry()
+            if self.kiosk:
+                self.setGeometry(geo)
+            else:
+                self.move(geo.topLeft() + QPoint(60, 60))
+            if uitleg != self._scherm_gelogd:
+                _log.info("scherm: %s", uitleg)
+                self._scherm_gelogd = uitleg
         if self.kiosk:
             self.showFullScreen()
         else:
@@ -304,6 +321,9 @@ class KioskWindow(QMainWindow):
         if self.settings_win is None:
             self.settings_win = SettingsWindow(self)
         self.settings_win.refresh()
+        # het instellingenvenster op hetzelfde scherm als de speler, in het midden
+        g = self.screen().availableGeometry()
+        self.settings_win.move(g.center() - self.settings_win.rect().center())
         self.settings_win.show()
         self.settings_win.raise_()
         self.settings_win.activateWindow()
@@ -331,6 +351,12 @@ class KioskWindow(QMainWindow):
         _log.info("speler weer gestart")
         # verder met wat gekozen was; is er niets gekozen, dan een willekeurige film
         self._apply_state(restart=True, willekeurig=not (self.state.video or self.state.playlist))
+
+    def set_scherm(self, voorkeur: str) -> None:
+        """Op welk scherm de speler komt (instellingenvenster): '' = automatisch, of '1', '2', …"""
+        self.cfg.scherm = (voorkeur or "").strip()
+        update_settings(self.cfg.settings_path, scherm=self.cfg.scherm)
+        _log.info("scherm gewijzigd: %s", self.cfg.scherm or "automatisch")
 
     def set_videos_dir(self, path: str | Path) -> None:
         """Andere videomap kiezen (instellingenvenster): bewaren in settings.json en opnieuw inlezen."""

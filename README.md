@@ -4,6 +4,7 @@
 pip install -r requirements.txt
 python player.py              # fullscreen kiosk
 python player.py --windowed   # testen in een venster
+python player.py --scherm 2   # op scherm 2 (zonder: de instelling, of waar dit cmd-venster staat)
 python -m pytest tests -q     # tests
 ```
 
@@ -23,6 +24,7 @@ cineplayer/
   overlay.py           tekstlaag tekenen (Bebas Neue, maten uit de CSS van de site) als QImage
   tekstlaag.py         tekstlaag bijhouden: ophalen per minuut, hertekenen, in mpv zetten, faden
   ritme.py             ritme van de stand 'af en toe': 30 s film schoon, 30 s tekst, met fade
+  scherm.py            op welk scherm de speler komt (instelling, of waar cmd stond)
   main_window.py       kioskvenster: rustscherm / video, opdrachten toepassen
   settings_window.py   klein instellingenvenster na het kruisje: videomap, paneel, speellijsten
 fonts/                 Bebas Neue en Unibody 8 Pro (uit de lobby-website)

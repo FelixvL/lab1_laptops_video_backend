@@ -3,6 +3,7 @@
   "api_key": "VUL-HIER-DE-API_KEY-UIT-php/config.php-IN",
   "player_id": "",
   "videos_dir": "videos",
+  "scherm": "",
   "poll_seconds": 3,
   "rescan_seconds": 30,
   "request_timeout": 6,

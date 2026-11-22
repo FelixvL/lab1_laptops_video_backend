@@ -64,8 +64,15 @@ de lobby-website.
 - Vanaf het paneel: film of speellijst kiezen, Vorige, Volgende, +30 s, springen naar een tijd in
   de film (in minuten, of m:ss), videomap opnieuw lezen. Het paneel toont de voortgang als balk,
   met de verstreken en de resterende tijd.
-- **Een losse film herhaalt zichzelf**; alleen een speellijst loopt door naar de volgende film.
-  Een film uit de map volgt dus niet vanzelf op een andere (wel met Volgende op het paneel).
+- **De map speelt door**: na een film volgt de volgende film in dezelfde map, is die map op dan
+  de eerste van de volgende map, na de laatste weer van voren. Kies je op het paneel een film,
+  dan begint hij daar. **Bij het opstarten** begint de speler met een willekeurige film (is er een
+  speellijst gekozen: een willekeurige film uit die lijst). Volgende/Vorige op het paneel gaan
+  uit van de film die echt speelt.
+- **Scherm**: de speler komt fullscreen op het scherm uit de instelling `scherm` (instellingenvenster,
+  `settings.json` of `--scherm 2`). Automatisch (leeg) = het scherm waar het cmd-venster stond bij
+  het starten, anders het hoofdscherm.
+- Het paneel toont linksboven de huidige tijd met seconden (van de computer waarop je kijkt).
 - **Tekstlaag**: uit, aan, of **af en toe** (30 seconden de film schoon, dan faadt de tekst in,
   blijft 30 seconden staan en faadt weer weg, steeds opnieuw; na het kiezen van een film of
   speellijst begint hij schoon),
@@ -74,7 +81,7 @@ de lobby-website.
   over de film: alleen de letters met hun schaduw.
 - **Meerdere laptops**: elke speler meldt zich met een naam (`player_id`, standaard de hostnaam).
 - **Kruisje** (verschijnt drie seconden bij muisbeweging): stopt de speler en toont een klein
-  **instellingenvenster** met videomap, paneelgegevens, import van speellijsten
+  **instellingenvenster** met videomap, scherm, paneelgegevens, import van speellijsten
   (`.mpcpl` van Media Player Classic, `.m3u`, `.m3u8`, `.pls`) en "Start speler". Ctrl+Q, of dat
   venster sluiten, sluit het programma echt af.
 - Start niet vanzelf bij het opstarten van Windows. Dat is zo gevraagd.
@@ -155,12 +162,14 @@ cineplayer/
   overlay.py             tekstlaag tekenen als QImage: Bebas Neue, maten uit de CSS van de site
   tekstlaag.py           tekstlaag bijhouden: feed per minuut, hertekenen, miniatuur, in mpv zetten, faden
   ritme.py               ritme van de stand 'af en toe': fase en dekking op tijdstip t (geen Qt)
+  scherm.py              op welk scherm de speler komt: instelling, of waar het cmd-venster stond
   playlists.py           speellijstbestanden lezen, bewaren in playlists/, films opzoeken
   main_window.py         KioskWindow: alles aan elkaar; opdrachten toepassen; status
   settings_window.py     het kleine instellingenvenster na het kruisje
 fonts/                   Bebas Neue en Unibody 8 Pro (van de lobby-website)
 tools/dev_server.py      bootst api.php na op poort 8765, zonder login, meerdere spelers
-tests/                   pytest: library, config, verbinding, programma-logica, speellijsten, tekstlaag, ritme, opdrachten
+tests/                   pytest: library, config, verbinding, programma-logica, speellijsten, tekstlaag, ritme,
+                         opdrachten, scherm, kioskvenster met nep-mpv (doorspelen, willekeurige start)
 ```
 
 Niet in git, per laptop: `settings.json` (kopieer `settings.example.json`), `state.json`,
@@ -177,7 +186,9 @@ Niet in git, per laptop: `settings.json` (kopieer `settings.example.json`), `sta
 3. `copy settings.example.json settings.json` en de API-sleutel invullen. Dat kan ook in het
    instellingenvenster: start de speler, klik het kruisje, vul Paneel in.
 4. `python player.py`. De laptop verschijnt links op het paneel onder zijn hostnaam, of onder
-   `player_id` als die is ingevuld. Een nieuwe laptop start zonder film; kies er een op het paneel.
+   `player_id` als die is ingevuld. De speler begint met een willekeurige film uit de map.
+   Komt hij op het verkeerde scherm: kies het scherm in het instellingenvenster (kruisje), of
+   start met `python player.py --scherm 2`.
 5. Bijwerken later: `git pull` en de speler herstarten.
 
 Bekende spelers: `lp` (ontwikkel-pc van de eigenaar), `NINTENDO-CORNER`, `SCENE-CORNER`.
@@ -223,7 +234,14 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
   met PHP en Chrome. Niet aan beginnen tenzij hij het vraagt.
 - **Voortgang hoeft niet nauwkeurig.** Elke 15 seconden bewaren is goed.
 - **Speellijsten komen van de laptop zelf**, via import in het instellingenvenster. Het oude idee
-  "een submap is een speellijst" is niet gebouwd.
+  "een submap is een speellijst" is niet gebouwd; wel speelt de hele map door (zie hieronder).
+- **De map speelt door en de speler start willekeurig** (22 november, gevraagd door de eigenaar):
+  "bij het opstarten een random film", en "na het aflopen naar de volgende in de map; is de map
+  leeg, dan naar de volgende map". Een losse film in herhaling bestaat niet meer. De volgorde is
+  die van `scan_videos`: eerst de hoofdmap, dan de submappen (op diepte, dan op naam).
+- **Scherm kiezen** (22 november): de speler kwam altijd op het hoofdscherm; vroeger sleepte de
+  eigenaar het cmd-venster naar het scherm waar het moest gebeuren. Daarom is 'automatisch' het
+  scherm van het venster waaruit gestart is, en kan het ook vast in de instelling.
 - **Een nieuwe laptop erft alleen de tekstlaag-instellingen**, niet de film van een andere laptop.
 - **Hardware-decoderen staat uit** (`hwdec="no"` in `controller.py`; commit "hardware uit", 22 november).
   Op een laptop crashte de speler stil, een paar seconden na de start, met een film uit
@@ -274,6 +292,14 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
   bestand `player.log` is wel goed (UTF-8).
 - Git Bash op Windows: een heredoc met een apostrof in de tekst breekt. Schrijf een script naar
   een bestand en voer dat uit.
+- **Doorspelen = mpv's eigen speellijst** (`_speel_map`, met `play_list`). `state.video` blijft de
+  film die het paneel koos; welke film echt speelt staat in `_map_rel[_list_index]` en gaat zo in
+  de status. Anders zou de volgende poll (nog met de oude film) het doorspelen terugdraaien.
+  Nieuwe films in de map komen pas in de lijst bij de volgende keuze of herstart.
+- **Scherm automatisch**: `scherm.onthoud_start()` moet in `player.py` gebeuren voordat de speler
+  een venster opent; het neemt het voorste venster (ook Windows Terminal), anders het cmd-venster.
+  Fullscreen op een ander scherm: eerst de fullscreen-stand eraf, dan de geometrie van het doel-
+  scherm, dan `showFullScreen()`. Niet getest met echte twee schermen (alleen offscreen).
 - **Faden en tekenen**: tijdens een fade mag de laag niet opnieuw getekend worden. De blur kost op
   een trage laptop tot enkele seconden en dan stottert het faden. `Tekstlaag.refresh(uitstellen=True)`
   wacht daarom tot de fade klaar is (minuutwissel en binnenkomend programma gebruiken dat).
@@ -313,10 +339,9 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
    opdracht moet de velden `playlist`, `skip`, `overlay.af_en_toe` en `seek.naar` bevatten. Speler
    en paneel van verschillende versies werken samen (hoofdstuk 4); alleen 'af en toe' en springen
    naar een tijd doen dan gewoon aan of niets.
-8. **Doorspelen naar de volgende film in de map.** De eigenaar ging er op 22 november van uit dat
-   de speler na een film de volgende uit de map speelt. Nu herhaalt een losse film zichzelf en
-   loopt alleen een speellijst door. Voorstel: 'hele map' (en per submap) als vaste speellijst
-   aanbieden, met dezelfde machine als de geïmporteerde speellijsten. Nog niet akkoord.
+8. **Op de laptops nog te testen** (22 november gebouwd, alleen met nep-mpv getest): doorspelen
+   door de map, willekeurige start, scherm kiezen met twee echte schermen, faden bij 'af en toe'
+   op een trage laptop, springen naar een tijd.
 
 ## 11. Dit bestand bijhouden
 

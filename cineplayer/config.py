@@ -110,6 +110,7 @@ class Config:
     player_id: str = ""            # naam waarmee deze laptop zich meldt op het paneel (leeg = hostnaam)
     programma_url: str = "https://www.lab-1.nl/list2"   # feed met het filmprogramma (tekstlaag)
     overlay_uitlijning: dict[str, Any] | None = None     # optioneel: geheel/titel/lijst {x, y, s} zoals op de site
+    scherm: str = ""                                     # op welk scherm: "" = waar cmd stond, "1", "2", … of een naam
     settings_path: Path = SETTINGS_FILE                  # waar deze instellingen vandaan komen (voor opslaan)
 
     @property
@@ -133,6 +134,8 @@ def load_config(path: Path = SETTINGS_FILE) -> Config:
     cfg.programma_url = str(d.get("programma_url") or cfg.programma_url).strip()
     u = d.get("overlay_uitlijning")
     cfg.overlay_uitlijning = uitlijning_van(u) if isinstance(u, dict) else None
+    s = d.get("scherm")
+    cfg.scherm = str(s).strip() if isinstance(s, (str, int)) and not isinstance(s, bool) else ""
     return cfg
 
 

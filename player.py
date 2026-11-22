@@ -9,6 +9,7 @@ LAB-1 als tekstlaag erover, en wordt op afstand aangestuurd via het PHP-beheerpa
 Opties:
   --windowed      gewoon venster in plaats van fullscreen kiosk (voor testen)
   --settings PAD  ander settings.json
+  --scherm N      op scherm N (1, 2, …) of een naam; zonder: de instelling, of het scherm waar cmd staat
 
 Vereist: PyQt6, python-mpv, libmpv-2.dll (C:\\mpv of naast dit bestand).
 Afsluiten voor onderhoud: Ctrl+Q.
@@ -52,8 +53,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="LAB-1 Lobby kiosk-videospeler")
     parser.add_argument("--windowed", action="store_true", help="geen fullscreen kiosk (testen)")
     parser.add_argument("--settings", default=str(APP_ROOT / "settings.json"), help="pad naar settings.json")
+    parser.add_argument("--scherm", default=None,
+                        help="op welk scherm: 1, 2, … of een naam; zonder = de instelling, of waar dit cmd-venster staat")
     args = parser.parse_args(argv)
     _setup_logging()
+    from cineplayer import scherm
+    scherm.onthoud_start()      # nu nog, voordat de speler zelf het voorste venster is
 
     from PyQt6.QtWidgets import QApplication, QMessageBox
 
@@ -74,6 +79,8 @@ def main(argv: list[str] | None = None) -> int:
     from cineplayer.main_window import KioskWindow
 
     cfg = load_config(Path(args.settings))
+    if args.scherm is not None:
+        cfg.scherm = args.scherm.strip()
     logging.getLogger("cineplayer").info("start — videomap %s — paneel %s", cfg.videos_dir, cfg.server_url or "(geen)")
     cfg.videos_dir.mkdir(parents=True, exist_ok=True)
 
