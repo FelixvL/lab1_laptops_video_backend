@@ -129,3 +129,28 @@ def test_hertekenen_wacht_tot_de_fade_voorbij_is(app) -> None:
     na(klok, t, ritme.FADE_S + 1)                               # fade klaar
     assert not t._uitgesteld and t._laag is not vorige          # nu wel opnieuw getekend
     assert max_alfa(ctrl.laag) == 255
+
+
+def test_af_en_toe_met_eigen_seconden(app) -> None:
+    ctrl, t, klok = maak({"aan": True, "af_en_toe": True, "ritme": {"tekst": 10, "schoon": 50}})
+    na(klok, t, 49)
+    assert ctrl.laag is None                                    # 50 s alleen de film
+    na(klok, t, 1 + ritme.FADE_S + 1)
+    assert max_alfa(ctrl.laag) == 255                           # dan de tekst
+    na(klok, t, 9 + ritme.FADE_S / 2)                           # 10 s tekst voorbij: midden in het wegfaden
+    assert 0 < max_alfa(ctrl.laag) < 255
+    na(klok, t, ritme.FADE_S / 2 + 1)
+    assert ctrl.laag is None and t.status()["fase"] == ritme.FASE_VERBORGEN
+    assert t.status()["ritme"] == {"tekst": 10, "schoon": 50}  # het paneel ziet de instelling terug
+
+
+def test_andere_seconden_terwijl_de_tekst_staat_geeft_geen_schok(app) -> None:
+    ctrl, t, klok = maak({"aan": True, "af_en_toe": True})
+    na(klok, t, ritme.VERBORGEN_S + ritme.FADE_S + 5)
+    assert max_alfa(ctrl.laag) == 255
+    t.configure({"aan": True, "af_en_toe": True, "ritme": {"tekst": 60, "schoon": 10}})
+    assert max_alfa(ctrl.laag) == 255                           # blijft staan
+    na(klok, t, 59)
+    assert max_alfa(ctrl.laag) == 255                           # nu 60 s tekst
+    na(klok, t, 2 + ritme.FADE_S)
+    assert ctrl.laag is None                                    # en daarna weg

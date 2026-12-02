@@ -2,7 +2,7 @@
 
 Dit bestand reist mee met de repository, zodat een Claude op een andere computer na een clone
 meteen weet wat de bedoeling is, wat er besproken en besloten is, en wat er nog ligt.
-Houd het bij: zie "Dit bestand bijhouden" onderaan. Laatst bijgewerkt: 22 november 2026.
+Houd het bij: zie "Dit bestand bijhouden" onderaan. Laatst bijgewerkt: 2 december 2026.
 
 ## 1. Wat dit is
 
@@ -59,7 +59,7 @@ de lobby-website.
 
 ## 3. Wat de speler nu kan
 
-- Eén film in oneindige herhaling, of een **speellijst**: films achter elkaar, daarna opnieuw.
+- De **videomap** die doorspeelt (zie hieronder), of een **speellijst**: films achter elkaar, daarna opnieuw.
 - Per film en per speellijst onthouden waar hij was; verder na wisselen en na een herstart.
 - Vanaf het paneel: film of speellijst kiezen, Vorige, Volgende, +30 s, springen naar een tijd in
   de film (in minuten, of m:ss), videomap opnieuw lezen. Het paneel toont de voortgang als balk,
@@ -73,9 +73,12 @@ de lobby-website.
   `settings.json` of `--scherm 2`). Automatisch (leeg) = het scherm waar het cmd-venster stond bij
   het starten, anders het hoofdscherm.
 - Het paneel toont linksboven de huidige tijd met seconden (van de computer waarop je kijkt).
-- **Tekstlaag**: uit, aan, of **af en toe** (30 seconden de film schoon, dan faadt de tekst in,
-  blijft 30 seconden staan en faadt weer weg, steeds opnieuw; na het kiezen van een film of
-  speellijst begint hij schoon),
+  Volgorde op het paneel: status, speellijsten, losse films (per map ingeklapt; een map die je
+  openklapt blijft open, de map van de film die speelt is gemarkeerd), dan de tekstlaag.
+- **Tekstlaag**: uit, aan, of **af en toe** (een aantal seconden de film schoon, dan faadt de
+  tekst in, blijft een aantal seconden staan en faadt weer weg, steeds opnieuw; beide aantallen
+  stel je in op het paneel, standaard 30 en 30; na het kiezen van een film of speellijst begint
+  hij schoon),
   modus (aanstaande film fel, avond, alles even wit), filmgeschiedenis in minuten, en uitlijnen
   van Geheel, Titel en Lijst. De speler stuurt een miniatuur terug. Er ligt geen donkere laag
   over de film: alleen de letters met hun schaduw.
@@ -120,7 +123,7 @@ Opdracht (zie `KioskWindow.apply_command`):
   "seek": {"n": 3, "delta": 30, "naar": null},
   "rescan": 0,
   "overlay": {
-    "aan": true, "af_en_toe": false, "modus": "highlight", "geschiedenis": 30,
+    "aan": true, "af_en_toe": false, "ritme": {"tekst": 30, "schoon": 30}, "modus": "highlight", "geschiedenis": 30,
     "uitlijning": {"geheel": {"x": 0, "y": 7, "s": 95}, "titel": {"x": 0, "y": 3, "s": 60}, "lijst": {"x": 1, "y": 0, "s": 55}}
   }
 }
@@ -140,6 +143,9 @@ Opdracht (zie `KioskWindow.apply_command`):
   Zo laat een speler van vóór deze stand de tekst bij 'af en toe' gewoon aan staan, en geeft een
   paneel van ervoor (zonder `af_en_toe`) gewoon aan of uit. Het paneel stuurt bij `cmd: overlay`
   een `stand` (`uit`, `aan` of `af_en_toe`); de server zet dat om naar `aan` en `af_en_toe`.
+- `ritme`: bij 'af en toe' het aantal seconden dat de tekst in beeld is (`tekst`) en dat alleen de
+  film te zien is (`schoon`), elk 3..3600, standaard 30. Het paneel stuurt `tekst_s` en/of `schoon_s`
+  bij `cmd: overlay`. Andere seconden terwijl de tekst staat: die blijft eerst staan (geen schok).
 - `modus`: `highlight`, `avond` of `gewoon`. `uitlijning`: x en y in procent van het scherm
   (-60..60), s is schaal in procent (20..400). De standaard is de stand van de lobby-website.
 
@@ -264,7 +270,8 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
   maar ook niet afgewezen. Schakelt het paneel van aan naar 'af en toe', dan blijft de tekst eerst
   30 seconden staan.
   mpv kan een overlay niet doorzichtig maken, dus de speler zet de laag tijdens het faden twintig
-  keer per seconde opnieuw neer met een andere dekking. De getallen (30/30/1,5) zijn constanten.
+  keer per seconde opnieuw neer met een andere dekking. Het faden (1,5 s) is een constante; de
+  seconden tekst en schoon zijn sinds 2 december instelbaar op het paneel (gevraagd door de eigenaar).
 
 ## 9. Valkuilen in de techniek
 
@@ -335,8 +342,10 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
 6. **Terugvallen op de eerste film** als de gekozen film ontbreekt. Aangeboden, niet gevraagd.
 7. **Hosting bijwerken.** Na 14 november zijn `lib.php`, `api.php` en `index.php` gewijzigd
    (speellijsten, nieuwe laptop erft geen film), en op 22 november opnieuw (stand 'af en toe',
-   springen naar een tijd, voortgangsbalk). Controleer met curl of ze op de hosting staan: de
-   opdracht moet de velden `playlist`, `skip`, `overlay.af_en_toe` en `seek.naar` bevatten. Speler
+   springen naar een tijd, voortgangsbalk), en op 2 december (seconden van 'af en toe', klok,
+   speellijsten bovenaan en mappen inklapbaar, Volgende vanaf de film die echt speelt).
+   Controleer met curl of ze op de hosting staan: de opdracht moet de velden `playlist`, `skip`,
+   `overlay.af_en_toe`, `overlay.ritme` en `seek.naar` bevatten. Speler
    en paneel van verschillende versies werken samen (hoofdstuk 4); alleen 'af en toe' en springen
    naar een tijd doen dan gewoon aan of niets.
 8. **Op de laptops nog te testen** (22 november gebouwd, alleen met nep-mpv getest): doorspelen

@@ -47,6 +47,14 @@ def test_overlay_stand_af_en_toe_en_oude_panelen() -> None:
     assert back["af_en_toe"] is True
 
 
+def test_seconden_van_af_en_toe() -> None:
+    assert parse_overlay(None)["ritme"] == {"tekst": 30, "schoon": 30}                     # standaard 30 en 30
+    assert parse_overlay({"ritme": {"tekst": 20, "schoon": 90}})["ritme"] == {"tekst": 20, "schoon": 90}
+    assert parse_overlay({"ritme": {"tekst": 1, "schoon": 99999}})["ritme"] == {"tekst": 3, "schoon": 3600}
+    assert parse_overlay({"ritme": {"tekst": "onzin"}})["ritme"] == {"tekst": 30, "schoon": 30}
+    assert parse_overlay({"ritme": {"tekst": 12.6}})["ritme"]["tekst"] == 13
+
+
 class _Handler(BaseHTTPRequestHandler):
     received: list[dict] = []
 

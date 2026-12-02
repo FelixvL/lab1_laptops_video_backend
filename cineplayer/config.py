@@ -17,6 +17,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .ritme import VERBORGEN_S, ZICHTBAAR_S
+
 _log = logging.getLogger("cineplayer.config")
 
 APP_ROOT = Path(__file__).resolve().parent.parent
@@ -37,7 +39,11 @@ DEFAULT_UITLIJNING: dict[str, dict[str, float]] = {
     "titel": {"x": 0, "y": 3, "s": 60},
     "lijst": {"x": 1, "y": 0, "s": 55},
 }
-DEFAULT_OVERLAY: dict[str, Any] = {"aan": False, "af_en_toe": False, "modus": "highlight", "geschiedenis": 30,
+# 'af en toe': hoeveel seconden de tekst in beeld is en hoeveel seconden de film schoon is (instelbaar op het paneel)
+RITME_MIN_S, RITME_MAX_S = 3, 3600
+DEFAULT_RITME: dict[str, int] = {"tekst": int(ZICHTBAAR_S), "schoon": int(VERBORGEN_S)}
+DEFAULT_OVERLAY: dict[str, Any] = {"aan": False, "af_en_toe": False, "ritme": dict(DEFAULT_RITME),
+                                   "modus": "highlight", "geschiedenis": 30,
                                    "uitlijning": {k: dict(v) for k, v in DEFAULT_UITLIJNING.items()}}
 
 
@@ -57,6 +63,19 @@ def uitlijning_van(v: Any, basis: dict[str, dict[str, float]] | None = None) -> 
     return out
 
 
+def ritme_van(v: Any) -> dict[str, int]:
+    """Seconden tekst en seconden schoon voor 'af en toe'; ontbrekend of ongeldig = 30, begrensd 3..3600."""
+    out = dict(DEFAULT_RITME)
+    if isinstance(v, dict):
+        for k in out:
+            try:
+                if k in v and not isinstance(v[k], bool):
+                    out[k] = max(RITME_MIN_S, min(RITME_MAX_S, int(round(float(v[k])))))
+            except (TypeError, ValueError):
+                pass
+    return out
+
+
 def parse_overlay(v: Any, basis_uitlijning: dict[str, dict[str, float]] | None = None) -> dict[str, Any]:
     """Tekstlaag-instellingen uit command.json/state.json netjes maken (onbekend = standaard)."""
     d = v if isinstance(v, dict) else {}
@@ -68,6 +87,7 @@ def parse_overlay(v: Any, basis_uitlijning: dict[str, dict[str, float]] | None =
     # aan + af_en_toe = de stand 'af en toe' (ritme.py); een paneel zonder dit veld geeft gewoon aan of uit
     return {"aan": bool(d.get("aan", False)),
             "af_en_toe": bool(d.get("af_en_toe", False)),
+            "ritme": ritme_van(d.get("ritme")),
             "modus": modus if modus in MODI else "highlight",
             "geschiedenis": geschiedenis,
             "uitlijning": uitlijning_van(d.get("uitlijning"), basis_uitlijning)}

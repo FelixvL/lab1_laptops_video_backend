@@ -110,8 +110,11 @@ class Tekstlaag(QObject):
         if instellingen == self.instellingen:
             return
         was_af_en_toe = self.af_en_toe
+        ander_ritme = instellingen["ritme"] != self.instellingen.get("ritme")
         self.instellingen = instellingen
-        _log.info("tekstlaag: %s, modus %s, geschiedenis %d min, uitlijning %s", self.stand_naam,
+        _log.info("tekstlaag: %s%s, modus %s, geschiedenis %d min, uitlijning %s", self.stand_naam,
+                  f" ({instellingen['ritme']['tekst']} s tekst, {instellingen['ritme']['schoon']} s schoon)"
+                  if self.af_en_toe else "",
                   instellingen["modus"], instellingen["geschiedenis"], instellingen["uitlijning"])
         if self.aan:
             if not self._feed_timer.isActive():
@@ -123,9 +126,9 @@ class Tekstlaag(QObject):
             self._feed_timer.stop()
             self._tick.stop()
         if self.af_en_toe:
-            if not was_af_en_toe:
-                # van uit naar 'af en toe': eerst een schoon stuk. Van aan naar 'af en toe': de tekst staat er
-                # al, dus die blijft eerst staan en gaat dan weg, zonder schok.
+            if not was_af_en_toe or ander_ritme:
+                # van uit naar 'af en toe': eerst een schoon stuk. Van aan naar 'af en toe' (of andere seconden
+                # terwijl de tekst er staat): de tekst blijft eerst staan en gaat dan weg, zonder schok.
                 self._cyclus_start(zichtbaar_nu=self._getoond)
         else:
             self._cyclus_timer.stop()
@@ -177,19 +180,24 @@ class Tekstlaag(QObject):
         bij het stuk waarin hij volledig zichtbaar is."""
         t0 = self._klok()
         if zichtbaar_nu:
-            t0 -= ritme.VERBORGEN_S + ritme.FADE_S
+            t0 -= self.instellingen["ritme"]["schoon"] + ritme.FADE_S
         self._cyclus_t0 = t0
         self._fase = ritme.FASE_ZICHTBAAR if zichtbaar_nu else ritme.FASE_VERBORGEN
         self._fase_rest = 0.0
         if not self._cyclus_timer.isActive():
             self._cyclus_timer.start()
 
+    def _stand(self) -> ritme.Stand:
+        """Waar in het ritme we nu zijn, met de seconden die op het paneel zijn ingesteld."""
+        r = self.instellingen["ritme"]
+        return ritme.stand_op(self._klok() - self._cyclus_t0, verborgen=r["schoon"], zichtbaar=r["tekst"])
+
     def _cyclus_tick(self) -> None:
         """Elke 50 ms: hoort de tekst nu meer of minder in beeld te zijn? Zo ja, zet hem zo neer."""
         if not self.af_en_toe:
             self._cyclus_timer.stop()
             return
-        st = ritme.stand_op(self._klok() - self._cyclus_t0)
+        st = self._stand()
         self._fase, self._fase_rest = st.fase, st.rest
         if self._uitgesteld and st.fase not in (ritme.FASE_IN, ritme.FASE_UIT):
             self.refresh()              # de hertekening die tijdens de fade moest wachten (zet de laag zelf neer)
@@ -203,7 +211,7 @@ class Tekstlaag(QObject):
         """Hoe zichtbaar de laag nu hoort te zijn: bij 'af en toe' volgens het ritme, anders helemaal."""
         if not self.af_en_toe:
             return 1.0
-        st = ritme.stand_op(self._klok() - self._cyclus_t0)
+        st = self._stand()
         self._fase, self._fase_rest = st.fase, st.rest
         return st.dekking
 

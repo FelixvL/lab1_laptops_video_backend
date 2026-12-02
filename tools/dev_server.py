@@ -16,6 +16,7 @@ Opdrachten geven (geen login nodig, alleen lokaal):
   curl -X POST "http://127.0.0.1:8765/api.php?action=command" -d '{"cmd":"seek","naar":5100}'   (seconden vanaf het begin)
   curl -X POST "http://127.0.0.1:8765/api.php?action=command" -d '{"cmd":"overlay","stand":"aan","modus":"avond","geschiedenis":30}'
   curl -X POST "http://127.0.0.1:8765/api.php?action=command" -d '{"cmd":"overlay","stand":"af_en_toe"}'   (uit | aan | af_en_toe)
+  curl -X POST "http://127.0.0.1:8765/api.php?action=command" -d '{"cmd":"overlay","tekst_s":20,"schoon_s":90}'   (seconden bij af en toe)
   curl -X POST "http://127.0.0.1:8765/api.php?action=command" -d '{"cmd":"uitlijnen","element":"titel","dy":-0.5}'
   curl        "http://127.0.0.1:8765/api.php?action=players"
   curl        "http://127.0.0.1:8765/api.php?action=status&player=lp"
@@ -41,7 +42,8 @@ API_KEY = json.loads((Path(__file__).resolve().parent.parent / "settings.json").
 
 DEFAULT_COMMAND: dict = {"seq": 0, "video": None, "playlist": None, "rescan": 0, "issued_at": 0,
                          "seek": {"n": 0, "delta": 0}, "skip": {"n": 0, "delta": 0},
-                         "overlay": {"aan": False, "af_en_toe": False, "modus": "highlight", "geschiedenis": 30,
+                         "overlay": {"aan": False, "af_en_toe": False, "ritme": {"tekst": 30, "schoon": 30},
+                                     "modus": "highlight", "geschiedenis": 30,
                                      "uitlijning": {"geheel": {"x": 0, "y": 7, "s": 95}, "titel": {"x": 0, "y": 3, "s": 60},
                                                     "lijst": {"x": 1, "y": 0, "s": 55}}}}
 _lock = threading.Lock()
@@ -174,6 +176,9 @@ class Handler(BaseHTTPRequestHandler):
                         ov["modus"] = body["modus"]
                     if "geschiedenis" in body:
                         ov["geschiedenis"] = max(0, min(720, int(body["geschiedenis"])))
+                    for veld, sleutel in (("tekst_s", "tekst"), ("schoon_s", "schoon")):   # seconden bij 'af en toe'
+                        if body.get(veld) is not None:
+                            ov.setdefault("ritme", {"tekst": 30, "schoon": 30})[sleutel] = max(3, min(3600, int(round(float(body[veld])))))
                 elif c == "uitlijnen" and body.get("element") in ("geheel", "titel", "lijst"):
                     u = _command["overlay"]["uitlijning"][body["element"]]
                     if body.get("reset"):
