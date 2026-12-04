@@ -43,5 +43,6 @@ mpv-*.dll
 programma-cache.json
 # geimporteerde speellijsten (per laptop)
 playlists/
-# spotlights: poster en trailer per film (per laptop, zie CLAUDE.md)
-spotlight/
+# spotlights: de mappen zelf (film.json, poster, trailer, foto's) zitten in git, zodat een laptop
+# na git pull alles heeft; alleen de voorbeeldvideo's niet
+spotlight/voorbeeld-*

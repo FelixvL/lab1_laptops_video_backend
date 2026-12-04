@@ -1,0 +1,118 @@
+{
+  "soort": "evenement",
+  "titel": "Vroeg Pieken",
+  "kop": "Zin om vroeg te dansen?",
+  "cast": ["80s", "90s", "Hip-Hop", "House", "Pop", "Top40"],
+  "regie": "Jij en Vroeg Pieken",
+  "labels": {
+    "cast": "De muziek",
+    "regie": "Met",
+    "fotos": "Zo ziet dat eruit",
+    "wanneer": "De eerstvolgende keer"
+  },
+  "tekst": "Bij ons hoef je niet tot middernacht te wachten om los te gaan op je favoriete nummers: door jou gekozen hitjes, onder een regen van confetti en tussen de opblaasgekte.",
+  "feiten": ["20:00 – 00:30", "LAB-1 Eindhoven", "Nederlands / English"],
+  "citaten": [
+    {
+      "tekst": "De eerste 10 bezoekers: gratis ticket voor de volgende keer",
+      "bron": "Vroeg pieken wordt beloond"
+    },
+    {
+      "tekst": "De eerste 100 bezoekers: een klein cadeautje",
+      "bron": "Dus zorg dat je er vroeg bij bent"
+    }
+  ],
+  "fotos": ["foto-7376.jpg", "foto-7377.jpg", "foto-7378.jpg"],
+  "fotos_tekst": "Confetti · opblaasgekte · jouw hitjes",
+  "data": [
+    {
+      "datum": "2026-12-04",
+      "tijd": "20:00",
+      "tot": "00:30"
+    },
+    {
+      "datum": "2027-02-26",
+      "tijd": "20:00",
+      "tot": "00:30"
+    }
+  ],
+  "url": "https://www.lab-1.nl/event/vroegpieken/",
+  "poster": "poster.png",
+  "accent": "#3d5bff",
+  "confetti": ["#ffe84a", "#ff8a3c", "#3d5bff", "#ff4fa3", "#ffffff"],
+  "trailer": {
+    "bestand": "trailer.mp4",
+    "stukken": [
+      [
+        0.0,
+        6.33
+      ],
+      [
+        6.33,
+        13.4
+      ]
+    ],
+    "sfeer": [
+      [
+        0.3,
+        2.15
+      ],
+      [
+        3.65,
+        4.8
+      ],
+      [
+        6.4,
+        7.5
+      ],
+      [
+        9.7,
+        11.0
+      ],
+      [
+        11.7,
+        12.55
+      ],
+      [
+        8.55,
+        9.15
+      ],
+      [
+        12.85,
+        13.35
+      ]
+    ]
+  },
+  "geluid": true,
+  "qr": [
+    "11111110011111100100001111111",
+    "10000010111100101100101000001",
+    "10111010100110100010101011101",
+    "10111010110001011100101011101",
+    "10111010001001001011101011101",
+    "10000010011011101000101000001",
+    "11111110101010101010101111111",
+    "00000000100110001001100000000",
+    "10000010110001010101011001110",
+    "00100000001101110111100110110",
+    "01101011101111111100001000000",
+    "11100101101010100010100101000",
+    "00000110001001101000101100001",
+    "00100100101100011001101010011",
+    "01001110110000010000010101100",
+    "01101100110000101011011110101",
+    "00111110011100011111000101100",
+    "11100000111011011111101110111",
+    "11101110011000010001111001001",
+    "10111001110101011001101110000",
+    "10000110100110110101111110111",
+    "00000000101010110000100011000",
+    "11111110010100011101101011100",
+    "10000010010100101010100010011",
+    "10111010011111111001111111001",
+    "10111010010001111001000101101",
+    "10111010010011111110011111110",
+    "10000010001010010011010101101",
+    "11111110101010100100000111100"
+  ]
+}
