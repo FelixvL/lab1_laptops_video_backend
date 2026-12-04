@@ -50,7 +50,7 @@ LABELS: dict[str, dict[str, str]] = {
     "evenement": {
         "titel": "EVENEMENT IN LAB-1", "geen": "BINNENKORT IN LAB-1", "trailer": "SFEERIMPRESSIE",
         "cast": "MET", "regie": "DOOR", "fotos": "ZO ZIET DAT ERUIT",
-        "agenda": "KOM NAAR LAB-1", "agenda_logo": "KEIZERSGRACHT 19 · EINDHOVEN",
+        "agenda": "KOM NAAR LAB-1", "agenda_logo": "KEIZERSGRACHT 19",
         "geen_tijden": "KIJK OP LAB-1.NL VOOR DE DATA", "verhaal": "WAT IS HET",
         "wanneer": "DE EERSTVOLGENDE KEER", "daarna": "DAARNA",
         "tickets": "SCAN VOOR TICKETS", "kassa": "KEIZERSGRACHT 19 · EINDHOVEN",
