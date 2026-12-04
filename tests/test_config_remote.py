@@ -55,6 +55,16 @@ def test_seconden_van_af_en_toe() -> None:
     assert parse_overlay({"ritme": {"tekst": 12.6}})["ritme"]["tekst"] == 13
 
 
+def test_eigen_tekst() -> None:
+    assert parse_overlay(None)["eigen_tekst"] == ""                                       # paneel zonder dit veld: programma
+    assert parse_overlay({"eigen_tekst": "Vanavond\r\nbesloten  feest"})["eigen_tekst"] == "Vanavond\nbesloten feest"
+    assert parse_overlay({"eigen_tekst": "\n\n  Hallo  \n\n"})["eigen_tekst"] == "Hallo"   # lege regels aan de randen weg
+    assert parse_overlay({"eigen_tekst": "a\n\nb"})["eigen_tekst"] == "a\n\nb"               # een lege regel ertussen mag
+    assert parse_overlay({"eigen_tekst": 42})["eigen_tekst"] == ""
+    assert len(parse_overlay({"eigen_tekst": "x" * 999})["eigen_tekst"]) == 300          # vangnet; het paneel weigert langer
+    assert State(overlay={"aan": True, "eigen_tekst": "Hoi"}).overlay["eigen_tekst"] == "Hoi"   # bewaard in state.json
+
+
 class _Handler(BaseHTTPRequestHandler):
     received: list[dict] = []
 

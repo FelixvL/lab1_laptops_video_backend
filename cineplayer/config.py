@@ -42,9 +42,13 @@ DEFAULT_UITLIJNING: dict[str, dict[str, float]] = {
 # 'af en toe': hoeveel seconden de tekst in beeld is en hoeveel seconden de film schoon is (instelbaar op het paneel)
 RITME_MIN_S, RITME_MAX_S = 3, 3600
 DEFAULT_RITME: dict[str, int] = {"tekst": int(ZICHTBAAR_S), "schoon": int(VERBORGEN_S)}
+# Eigen tekst van het paneel: staat die er, dan toont de tekstlaag die in plaats van het programma.
+# Zelfde grenzen als in php/lib.php (het paneel weigert langer; hier alleen als vangnet).
+EIGEN_TEKST_MAX, EIGEN_TEKST_REGELS = 300, 8
 DEFAULT_OVERLAY: dict[str, Any] = {"aan": False, "af_en_toe": False, "ritme": dict(DEFAULT_RITME),
                                    "modus": "highlight", "geschiedenis": 30,
-                                   "uitlijning": {k: dict(v) for k, v in DEFAULT_UITLIJNING.items()}}
+                                   "uitlijning": {k: dict(v) for k, v in DEFAULT_UITLIJNING.items()},
+                                   "eigen_tekst": ""}
 
 
 def uitlijning_van(v: Any, basis: dict[str, dict[str, float]] | None = None) -> dict[str, dict[str, float]]:
@@ -76,6 +80,19 @@ def ritme_van(v: Any) -> dict[str, int]:
     return out
 
 
+def eigen_tekst_van(v: Any) -> str:
+    """Eigen tekst netjes maken zoals clean_eigen_tekst() in php/lib.php: regeleinden gelijkgetrokken, per regel
+    dubbele spaties weg, lege regels aan begin en eind weg. Leeg = geen eigen tekst (dan het programma)."""
+    if not isinstance(v, str):
+        return ""
+    regels = [" ".join(r.split()) for r in v.replace("\r\n", "\n").replace("\r", "\n").split("\n")]
+    while regels and not regels[0]:
+        regels.pop(0)
+    while regels and not regels[-1]:
+        regels.pop()
+    return "\n".join(regels[:EIGEN_TEKST_REGELS])[:EIGEN_TEKST_MAX].strip()
+
+
 def parse_overlay(v: Any, basis_uitlijning: dict[str, dict[str, float]] | None = None) -> dict[str, Any]:
     """Tekstlaag-instellingen uit command.json/state.json netjes maken (onbekend = standaard)."""
     d = v if isinstance(v, dict) else {}
@@ -90,7 +107,8 @@ def parse_overlay(v: Any, basis_uitlijning: dict[str, dict[str, float]] | None =
             "ritme": ritme_van(d.get("ritme")),
             "modus": modus if modus in MODI else "highlight",
             "geschiedenis": geschiedenis,
-            "uitlijning": uitlijning_van(d.get("uitlijning"), basis_uitlijning)}
+            "uitlijning": uitlijning_van(d.get("uitlijning"), basis_uitlijning),
+            "eigen_tekst": eigen_tekst_van(d.get("eigen_tekst"))}
 
 
 def _read_json(path: Path) -> dict[str, Any]:

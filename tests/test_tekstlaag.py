@@ -154,3 +154,33 @@ def test_andere_seconden_terwijl_de_tekst_staat_geeft_geen_schok(app) -> None:
     assert max_alfa(ctrl.laag) == 255                           # nu 60 s tekst
     na(klok, t, 2 + ritme.FADE_S)
     assert ctrl.laag is None                                    # en daarna weg
+
+
+def test_eigen_tekst_in_plaats_van_het_programma(app) -> None:
+    ctrl, t, _ = maak({"aan": True})
+    met_programma = ctrl.laag.copy()
+    t.configure({"aan": True, "eigen_tekst": "Vanavond besloten feest"})
+    assert ctrl.laag is not None and max_alfa(ctrl.laag) == 255
+    assert ctrl.laag != met_programma                 # iets anders dan het programma
+    st = t.status()
+    assert st["eigen_tekst"] == "Vanavond besloten feest" and st["klaar"] and st["rects"] == {}
+    t.configure({"aan": True, "eigen_tekst": ""})      # leeg: weer het programma
+    assert ctrl.laag == met_programma
+
+
+def test_eigen_tekst_ook_zonder_programma(app) -> None:
+    ctrl = FakeCtrl()
+    t = Tekstlaag(ctrl, "http://x.invalid", None)
+    t.haal_op = lambda: None                           # geen netwerk
+    t.configure({"aan": True, "eigen_tekst": "Hallo"})
+    t.set_actief(True, 320, 180)
+    assert t.dagen is None and ctrl.laag is not None and max_alfa(ctrl.laag) == 255
+
+
+def test_eigen_tekst_volgt_de_stand(app) -> None:
+    ctrl, t, _ = maak({"aan": False, "eigen_tekst": "Hallo"})
+    assert ctrl.laag is None                           # uit is uit, ook met een eigen tekst
+    ctrl, t, klok = maak({"aan": True, "af_en_toe": True, "eigen_tekst": "Hallo"})
+    assert ctrl.laag is None                           # af en toe: eerst het schone stuk
+    na(klok, t, ritme.VERBORGEN_S + ritme.FADE_S + 1)
+    assert ctrl.laag is not None and max_alfa(ctrl.laag) == 255

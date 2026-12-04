@@ -24,6 +24,9 @@ op 13 november 2026.
 
 `render_overlay(lijst, w, h)` geeft een QImage (ARGB32 premultiplied, dus BGRA in
 geheugen) die één op één als mpv-overlay over het beeld kan.
+
+`render_tekst(tekst, w, h)` tekent in plaats van het programma een eigen tekst van het paneel:
+groot in het midden, in dezelfde letter en met dezelfde schaduw (wens van de eigenaar, 4 december).
 """
 
 from __future__ import annotations
@@ -284,22 +287,11 @@ def render(lijst: Lijst | None, w: int, h: int, *, dim: float = 0.0,
     p.drawRect(lijn)
     p.end()
 
-    # ── .geheel: translate + scale om het midden van het tekstvlak ──
-    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    tr = QTransform()
-    tr.translate(cx + ug["x"] * vw, cy + ug["y"] * vh)
-    tr.scale(ug["s"] / 100, ug["s"] / 100)
-    tr.translate(-cx, -cy)
-    p = QPainter(img)
-    p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-    p.setTransform(tr)
-    p.drawImage(0, 0, layer)
-    p.end()
+    tr = _plaats_geheel(img, layer, ug, QRectF(x0, y0, x1 - x0, y1 - y0))
 
     # vakken voor het uitlijnen op het paneel (zoals lobbyMeld op de site), in beeldcoördinaten
     def frac(r: QRectF) -> dict[str, float]:
-        m = tr.mapRect(r)
-        return {"x": round(m.x() / w, 4), "y": round(m.y() / h, 4), "w": round(m.width() / w, 4), "h": round(m.height() / h, 4)}
+        return _frac(tr, r, w, h)
     rects = {
         "geheel": frac(QRectF(x0, y0, x1 - x0, y1 - y0)),
         "titel": frac(QRectF(tx, y0 + tdy, breedte, titel_px * 1.14)),
@@ -307,3 +299,67 @@ def render(lijst: Lijst | None, w: int, h: int, *, dim: float = 0.0,
     if not lijst.melding:
         rects["lijst"] = frac(QRectF(x0 + ldx, lijst_top, x1 - x0, max(0.0, y1 + ldy - lijst_top)))
     return Rendered(img, rects)
+
+
+def _plaats_geheel(img: QImage, layer: QImage, ug: dict[str, float], vlak: QRectF) -> QTransform:
+    """.geheel: de laag met translate + scale om het midden van het tekstvlak op het beeld zetten."""
+    vw, vh = img.width() / 100.0, img.height() / 100.0
+    c = vlak.center()
+    tr = QTransform()
+    tr.translate(c.x() + ug["x"] * vw, c.y() + ug["y"] * vh)
+    tr.scale(ug["s"] / 100, ug["s"] / 100)
+    tr.translate(-c.x(), -c.y())
+    p = QPainter(img)
+    p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+    p.setTransform(tr)
+    p.drawImage(0, 0, layer)
+    p.end()
+    return tr
+
+
+def _frac(tr: QTransform, r: QRectF, w: int, h: int) -> dict[str, float]:
+    m = tr.mapRect(r)
+    return {"x": round(m.x() / w, 4), "y": round(m.y() / h, 4), "w": round(m.width() / w, 4), "h": round(m.height() / h, 4)}
+
+
+def render_tekst(tekst: str, w: int, h: int) -> Rendered:
+    """Eigen tekst in plaats van het programma: in hoofdletters, elke regel gecentreerd en het geheel precies
+    in het midden van het beeld, in Bebas Neue met dezelfde schaduw als de titel. Begint op de maat van de
+    titel en wordt kleiner tot alles past (binnen 6 % links en rechts, 5 % boven en onder); een te lange
+    regel wordt op woorden afgebroken. De uitlijning van het programma telt hier niet: "groot in het midden"
+    was de keuze van de eigenaar, en 'geheel' staat standaard 7 % omlaag. Er zijn dus ook geen vakken."""
+    img = QImage(max(1, w), max(1, h), QImage.Format.Format_ARGB32_Premultiplied)
+    img.fill(Qt.GlobalColor.transparent)
+    vw, vh = w / 100.0, h / 100.0
+    basis = min(max(2 * REM, 6 * vw), 5.5 * REM)
+    x0, x1, y0, y1 = 6 * vw, w - 6 * vw, 5 * vh, h - 5 * vh
+    breedte, hoogte = x1 - x0, y1 - y0
+    alineas = [a.upper() for a in tekst.split("\n")]
+    fit = 1.0
+    while True:
+        px = basis * 1.61 * fit                      # de maat van de titel, zo nodig kleiner
+        f = _font(px)
+        fm = QFontMetricsF(f)
+        regels: list[str] = []
+        for a in alineas:
+            regels.extend(_wrap(a, fm, breedte) if a.strip() else [""])
+        regel_h = px * 1.1
+        past = len(regels) * regel_h <= hoogte and all(fm.horizontalAdvance(r) <= breedte for r in regels)
+        if past or fit <= 0.15:
+            break
+        fit = round(fit - 0.03, 2)
+    top = y0 + (hoogte - len(regels) * regel_h) / 2
+    white = QColor(255, 255, 255)
+    teksten = [_Tekst((w - fm.horizontalAdvance(r)) / 2, _baseline(top + i * regel_h, regel_h, fm), r, f, white, True)
+               for i, r in enumerate(regels) if r]
+
+    _draw_shadow(img, teksten, px)
+    p = QPainter(img)
+    p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    for t in teksten:
+        p.setFont(t.font)
+        p.setPen(t.color)
+        p.drawText(QPointF(t.x, t.baseline), t.text)
+    p.end()
+    return Rendered(img, {})

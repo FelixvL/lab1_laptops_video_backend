@@ -15,6 +15,10 @@ van een film loopt het ritme gewoon door. mpv kan een overlay zelf niet doorzich
 maken; daarom zet de speler de laag tijdens het faden twintig keer per seconde opnieuw neer,
 telkens iets dekkender of doorzichtiger (overlay.met_dekking).
 
+Eigen tekst: staat er op het paneel een eigen tekst, dan toont de laag die (groot, in het midden)
+in plaats van het programma, met dezelfde stand (aan / af en toe / uit). Leeg = weer het programma.
+De eigen tekst staat altijd precies in het midden; de uitlijning geldt alleen voor het programma.
+
 Voor het uitlijnen op het paneel stuurt de status na elke hertekening een
 miniatuur mee (JPEG, base64) plus de vakken van geheel/titel/lijst, zodat je op
 het paneel ziet wat er op het scherm staat en erop kunt tikken. Dat werkt ook als de
@@ -33,7 +37,7 @@ from PyQt6.QtGui import QColor, QImage, QPainter
 
 from . import ritme
 from .config import parse_overlay, uitlijning_van
-from .overlay import met_dekking, render
+from .overlay import met_dekking, render, render_tekst
 from .programma import Dag, haal_programma, stel_lijst_samen
 
 _log = logging.getLogger("cineplayer.tekstlaag")
@@ -102,6 +106,10 @@ class Tekstlaag(QObject):
         return self.aan and bool(self.instellingen.get("af_en_toe"))
 
     @property
+    def eigen_tekst(self) -> str:
+        return str(self.instellingen.get("eigen_tekst") or "")
+
+    @property
     def stand_naam(self) -> str:
         return "af en toe" if self.af_en_toe else ("aan" if self.aan else "uit")
 
@@ -112,10 +120,11 @@ class Tekstlaag(QObject):
         was_af_en_toe = self.af_en_toe
         ander_ritme = instellingen["ritme"] != self.instellingen.get("ritme")
         self.instellingen = instellingen
-        _log.info("tekstlaag: %s%s, modus %s, geschiedenis %d min, uitlijning %s", self.stand_naam,
+        _log.info("tekstlaag: %s%s, modus %s, geschiedenis %d min, uitlijning %s%s", self.stand_naam,
                   f" ({instellingen['ritme']['tekst']} s tekst, {instellingen['ritme']['schoon']} s schoon)"
                   if self.af_en_toe else "",
-                  instellingen["modus"], instellingen["geschiedenis"], instellingen["uitlijning"])
+                  instellingen["modus"], instellingen["geschiedenis"], instellingen["uitlijning"],
+                  f", eigen tekst {self.eigen_tekst!r}" if self.eigen_tekst else "")
         if self.aan:
             if not self._feed_timer.isActive():
                 self._feed_timer.start()
@@ -168,10 +177,11 @@ class Tekstlaag(QObject):
             self.dagen = list(dagen)
         if dagen:
             _log.info("programma: %d dagen, vandaag %d films", len(dagen), len(dagen[0].films))
-        self.refresh(uitstellen=True)
+        if not self.eigen_tekst:                # een eigen tekst hangt niet van het programma af
+            self.refresh(uitstellen=True)
 
     def _op_tick(self) -> None:
-        if datetime.now().strftime("%H:%M") != self._minuut:
+        if not self.eigen_tekst and datetime.now().strftime("%H:%M") != self._minuut:
             self.refresh(uitstellen=True)
 
     # ── ritme van 'af en toe' ───────────────────────────────────────────
@@ -240,17 +250,21 @@ class Tekstlaag(QObject):
             self._zet(0.0)
             return
         self._minuut = datetime.now().strftime("%H:%M")
-        if self.dagen is None:
+        t = time.perf_counter()
+        if self.eigen_tekst:
+            # eigen tekst van het paneel in plaats van het programma (ook als dat nog niet binnen is)
+            uit = render_tekst(self.eigen_tekst, self._w, self._h)
+        elif self.dagen is None:
             # het programma wordt nog opgehaald: er is nog niets te tonen (de film blijft schoon)
             self._laag = None
             self.rects = {}
             self._zet(0.0)
             return
-        lijst = stel_lijst_samen(self.dagen, modus=self.instellingen["modus"], nu=self._minuut,
-                                 geschiedenis=int(self.instellingen["geschiedenis"]))
-        self.titel, self.aantal = lijst.titel, len(lijst.films)
-        t = time.perf_counter()
-        uit = render(lijst, self._w, self._h, uitlijning=self.instellingen["uitlijning"])
+        else:
+            lijst = stel_lijst_samen(self.dagen, modus=self.instellingen["modus"], nu=self._minuut,
+                                     geschiedenis=int(self.instellingen["geschiedenis"]))
+            self.titel, self.aantal = lijst.titel, len(lijst.films)
+            uit = render(lijst, self._w, self._h, uitlijning=self.instellingen["uitlijning"])
         self._laag = uit.image
         self.rects = uit.rects
         self._zet(self._doel_dekking())

@@ -17,6 +17,7 @@ Opdrachten geven (geen login nodig, alleen lokaal):
   curl -X POST "http://127.0.0.1:8765/api.php?action=command" -d '{"cmd":"overlay","stand":"aan","modus":"avond","geschiedenis":30}'
   curl -X POST "http://127.0.0.1:8765/api.php?action=command" -d '{"cmd":"overlay","stand":"af_en_toe"}'   (uit | aan | af_en_toe)
   curl -X POST "http://127.0.0.1:8765/api.php?action=command" -d '{"cmd":"overlay","tekst_s":20,"schoon_s":90}'   (seconden bij af en toe)
+  curl -X POST "http://127.0.0.1:8765/api.php?action=command" -d '{"cmd":"overlay","eigen_tekst":"Vanavond\nbesloten feest"}'   (leeg = programma)
   curl -X POST "http://127.0.0.1:8765/api.php?action=command" -d '{"cmd":"uitlijnen","element":"titel","dy":-0.5}'
   curl        "http://127.0.0.1:8765/api.php?action=players"
   curl        "http://127.0.0.1:8765/api.php?action=status&player=lp"
@@ -45,8 +46,21 @@ DEFAULT_COMMAND: dict = {"seq": 0, "video": None, "playlist": None, "rescan": 0,
                          "overlay": {"aan": False, "af_en_toe": False, "ritme": {"tekst": 30, "schoon": 30},
                                      "modus": "highlight", "geschiedenis": 30,
                                      "uitlijning": {"geheel": {"x": 0, "y": 7, "s": 95}, "titel": {"x": 0, "y": 3, "s": 60},
-                                                    "lijst": {"x": 1, "y": 0, "s": 55}}}}
+                                                    "lijst": {"x": 1, "y": 0, "s": 55}},
+                                     "eigen_tekst": ""}}
 _lock = threading.Lock()
+
+
+def eigen_tekst_van(v: str) -> str:
+    """Zoals clean_eigen_tekst() in php/lib.php (en cineplayer.config): regels netjes, lege regels aan de randen weg."""
+    regels = [" ".join(r.split()) for r in v.replace("\r\n", "\n").replace("\r", "\n").split("\n")]
+    while regels and not regels[0]:
+        regels.pop(0)
+    while regels and not regels[-1]:
+        regels.pop()
+    return "\n".join(regels[:8])[:300].strip()
+
+
 _players: dict[str, dict] = {}      # id → {"status": {}, "command": {}, "preview": bytes}
 
 
@@ -179,6 +193,8 @@ class Handler(BaseHTTPRequestHandler):
                     for veld, sleutel in (("tekst_s", "tekst"), ("schoon_s", "schoon")):   # seconden bij 'af en toe'
                         if body.get(veld) is not None:
                             ov.setdefault("ritme", {"tekst": 30, "schoon": 30})[sleutel] = max(3, min(3600, int(round(float(body[veld])))))
+                    if isinstance(body.get("eigen_tekst"), str):        # eigen tekst in plaats van het programma
+                        ov["eigen_tekst"] = eigen_tekst_van(body["eigen_tekst"])
                 elif c == "uitlijnen" and body.get("element") in ("geheel", "titel", "lijst"):
                     u = _command["overlay"]["uitlijning"][body["element"]]
                     if body.get("reset"):

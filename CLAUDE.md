@@ -2,7 +2,7 @@
 
 Dit bestand reist mee met de repository, zodat een Claude op een andere computer na een clone
 meteen weet wat de bedoeling is, wat er besproken en besloten is, en wat er nog ligt.
-Houd het bij: zie "Dit bestand bijhouden" onderaan. Laatst bijgewerkt: 2 december 2026.
+Houd het bij: zie "Dit bestand bijhouden" onderaan. Laatst bijgewerkt: 4 december 2026.
 
 ## 1. Wat dit is
 
@@ -27,6 +27,51 @@ de lobby-website.
 
 - De laptop opent geen poort. Hij vraagt elke 3 seconden om zijn opdracht en meldt zijn status.
 - Het paneel is één webpagina voor alle laptops: links kies je de laptop, rechts stuur je hem aan.
+- **Sinds 3 december heeft het paneel tabbladen.** *Laptops* (deze speler) en *Lobbyscherm &
+  iPads*: dat stuurt **lobby-video** aan, de lobby-website die op oudere computers en iPads alleen
+  in een browser draait. Lobby-video staat op de hosting naast het paneel
+  (`0111.nl/lab-1/lobby-video/` naast `0111.nl/lab-1/laptops/`), en lokaal in
+  `__LAB1/lobby-video` naast de PHP-map, zodat het relatieve pad `../lobby-video/` overal klopt.
+  Lobby-video zit niet in git. Het tabblad leest en schrijft zijn `config.json` via `api.php`
+  met de eigen `config.php` van lobby-video; het lobbyscherm haalt dat elke 2 seconden op.
+- **Derde tabblad: Lichtkranten** (4 december). Er zijn **6 lichtkranten** (balken; eerst dacht hij 8, op 4 december gecorrigeerd; het aantal is
+  één getal: `LICHTKRANT_AANTAL` in `lib.php`), elk één rij van een
+  vast aantal tekens (standaard 50, instelbaar 10..200, knoppen 48/50/52), met liniaal en teller,
+  **3 naast 3** (1-3 links, 4-6 rechts). Achter elke balk een **kruisje** dat die balk leegmaakt (tekst en
+  films). Eerst wilde hij geen kruisjes, later (4 december) wel, om de inhoud te wissen. Daaronder, over de volle
+  breedte, de **films van vandaag en morgen** uit `lab-1.nl/list2` (het paneel haalt ze zelf op,
+  met een cache van een minuut): bij elke film knopjes 1..6, één klik zet "21:15     Titel" op die
+  lichtkrant, nog eens klikken haalt hem eraf. **Tussen tijd en titel staan 5 spaties** (gevraagd
+  4 december); past het niet, dan 4, dan 3; pas als er 2 nodig zouden zijn komt de waarschuwing
+  (zie hieronder). De eigenaar vroeg dat voor twee films op één lichtkrant; voor één film geldt
+  hetzelfde. De tijden worden nooit ingekort, alleen titels. **Hooguit twee films per
+  lichtkrant** (gevraagd 4 december): een klik op een andere film zet die erbij, de vroegste eerst;
+  staan er twee, dan is de knop van een andere film vaag en geeft een klik alleen een melding
+  ("klik er eerst een weg"). **De tekst staat altijd in het midden** van de lichtkrant. Bij twee films
+  is de lege ruimte gelijk verdeeld over links, ertussen en rechts. Eerst stonden ze tegen de randen,
+  maar dat vond de eigenaar "niet optimaal mooi". Tussen de twee films staan altijd minstens 2 spaties
+  meer dan tussen tijd en titel (`LK_EXTRA_TUSSEN` in `index.php`; door Claude voorgesteld, anders zie je
+  niet welke tijd bij welke titel hoort; de eigenaar koos op 4 december "zo houden", ook al geeft
+  dat in krappe gevallen eerder de waarschuwing). **Nooit stil inkorten** (eis van de eigenaar):
+  past een film of passen twee films niet (ook niet met 3 spaties tussen tijd en titel), dan toont het paneel eerst
+  een venster met hoe de lichtkrant er ingekort (met …) uit zou zien, plus de volledige titels, en
+  gaat het er pas op na "Zo goedkeuren". Dat geldt voor een klik op een film, voor "Volgende 6 films"
+  en voor het smaller maken van de rijen (annuleren laat de breedte zoals hij was). Bij het openen
+  van het tabblad worden gekoppelde rijen alleen opnieuw opgemaakt als er niets ingekort hoeft. "Volgende 6 films → 1–6"
+  verdeelt de eerstvolgende zes films (eerst vandaag, dan morgen). Boven de films een zoekbalk die
+  bij elke toets filtert, op titel en tijd (niet op zaal: die heten allemaal "Cinema", dan geeft
+  één letter alles). Zelf typen kan ook; dat maakt de koppeling met de films los. Alles wordt meteen
+  opgeslagen in `data/lichtkranten.json`; een andere breedte, en het openen van het tabblad, maakt de
+  gekoppelde films opnieuw passend.
+  **`lichtkrant.php`** (4 december, knop "Kopieerregel ↗" in het tabblad): alle 6 lichtkranten als
+  **één lange regel** (6 × `tekens`, dus 300 tekens, geen regeleinde) met een knop **Kopiëren**, om in
+  Kladblok te plakken. De eis van de eigenaar: de spaties moeten precies meekomen. Daarom kopieert de
+  knop de regel zelf (`navigator.clipboard.writeText`, anders een verborgen tekstvak met
+  `execCommand('copy')`), niet wat er op het scherm staat. Op het scherm staat de regel per
+  lichtkrant afgebroken (`white-space: break-spaces`, vak precies `tekens` breed), zodat je hem kunt
+  nalezen. Ook zelf selecteren en kopiëren geeft de echte regel. De pagina haalt elke 3 seconden de
+  nieuwste stand op; niet ingelogd stuurt hij door naar het tabblad. Nog onbekend: wat een lichtkrant
+  technisch is (scherm met browser of echt LED-bord) en hoe de tekst erop komt.
 - **De PHP-bron van het paneel zit niet in deze repository.** Die staat op de pc van de eigenaar
   (`C:\_CLAUDE_CODE\LAB1VIDEOAPP\php`, een losse git-map zonder remote) en op de hosting. Op een
   andere laptop kun je het paneel dus niet aanpassen; gebruik dan het contract in hoofdstuk 4 en
@@ -73,8 +118,16 @@ de lobby-website.
   `settings.json` of `--scherm 2`). Automatisch (leeg) = het scherm waar het cmd-venster stond bij
   het starten, anders het hoofdscherm.
 - Het paneel toont linksboven de huidige tijd met seconden (van de computer waarop je kijkt).
-  Volgorde op het paneel: status, speellijsten, losse films (per map ingeklapt; een map die je
-  openklapt blijft open, de map van de film die speelt is gemarkeerd), dan de tekstlaag.
+  Tabblad **Lobbyscherm & iPads**: modus, effect, filmgeschiedenis, achtergrond (video uit de map
+  lobby-video of een kleur) en uitlijnen per scherm (lobby en elke iPad) met een echte miniatuur,
+  zoals het oude `lobby-video/beheer.php`. Dat oude beheer stuurt nu door naar dit tabblad.
+  Bij Uitlijnen staat boven de miniatuur een knop "… openen ↗" die het gekozen scherm echt opent, in
+  een nieuw tabblad (4 december). Een rij van vijf links bovenaan het tabblad (één per scherm) heeft
+  de eigenaar weer laten weghalen: "die 5 linkjes bovenaan hoeven niet".
+  Volgorde op het paneel (zo gevraagd, 2 december): status, tekst over de video, modus,
+  filmgeschiedenis, uitlijnen, speellijsten (licht gelige kaart, zodat ze opvallen in de donkere
+  stijl), losse films (per map ingeklapt; een map die je openklapt blijft open, de map van de
+  film die speelt is gemarkeerd).
 - **Tekstlaag**: uit, aan, of **af en toe** (een aantal seconden de film schoon, dan faadt de
   tekst in, blijft een aantal seconden staan en faadt weer weg, steeds opnieuw; beide aantallen
   stel je in op het paneel, standaard 30 en 30; na het kiezen van een film of speellijst begint
@@ -82,6 +135,12 @@ de lobby-website.
   modus (aanstaande film fel, avond, alles even wit), filmgeschiedenis in minuten, en uitlijnen
   van Geheel, Titel en Lijst. De speler stuurt een miniatuur terug. Er ligt geen donkere laag
   over de film: alleen de letters met hun schaduw.
+- **Eigen tekst** (4 december): op het paneel, in de kaart "Tekst over de video", een tekstvak met
+  Tonen (of Ctrl+Enter) en Wissen. Staat er tekst, dan toont de laptop die **in plaats van** het
+  filmprogramma: groot, in hoofdletters, Bebas Neue met schaduw, precies in het midden van het beeld;
+  titel en lijst zijn dan weg. Lange tekst wordt kleiner tot hij past. Hooguit 300 tekens en 8 regels.
+  De stand (uit, aan, af en toe) geldt ook voor de eigen tekst; staat de tekstlaag uit, dan zet Tonen
+  hem aan. Leeg (of Wissen) = weer het programma.
 - **Meerdere laptops**: elke speler meldt zich met een naam (`player_id`, standaard de hostnaam).
 - **Kruisje** (verschijnt drie seconden bij muisbeweging): stopt de speler en toont een klein
   **instellingenvenster** met videomap, scherm, paneelgegevens, import van speellijsten
@@ -124,6 +183,7 @@ Opdracht (zie `KioskWindow.apply_command`):
   "rescan": 0,
   "overlay": {
     "aan": true, "af_en_toe": false, "ritme": {"tekst": 30, "schoon": 30}, "modus": "highlight", "geschiedenis": 30,
+    "eigen_tekst": "",
     "uitlijning": {"geheel": {"x": 0, "y": 7, "s": 95}, "titel": {"x": 0, "y": 3, "s": 60}, "lijst": {"x": 1, "y": 0, "s": 55}}
   }
 }
@@ -148,12 +208,38 @@ Opdracht (zie `KioskWindow.apply_command`):
   bij `cmd: overlay`. Andere seconden terwijl de tekst staat: die blijft eerst staan (geen schok).
 - `modus`: `highlight`, `avond` of `gewoon`. `uitlijning`: x en y in procent van het scherm
   (-60..60), s is schaal in procent (20..400). De standaard is de stand van de lobby-website.
+- `eigen_tekst`: leeg = het filmprogramma; anders deze tekst in plaats van het programma. Regels
+  gescheiden door `\n`, spaties per regel samengevoegd, hooguit 300 tekens (tekens, geen bytes) en
+  8 regels. Het paneel stuurt `eigen_tekst` bij `cmd: overlay`; te lang of te veel regels wordt
+  geweigerd met een foutmelding, nooit ingekort. De speler meldt de tekst terug in `status.overlay`
+  (zo ziet het paneel of de laptop hem heeft; een speler van ervoor laat het veld weg en toont
+  gewoon het programma).
 
 **Paneel naar server** (ingelogde sessie plus CSRF-token, dus niet voor de speler):
 `GET api.php?action=players`, `GET api.php?action=status&player=<id>`,
 `POST api.php?action=command` met `{csrf, player, cmd, …}` waarbij `cmd` is
 `play | playlist | next | prev | seek | rescan | overlay | uitlijnen`, en `GET preview.php?player=<id>`.
 `player: "all"` werkt al voor `overlay` en `uitlijnen`; er is nog geen knop voor.
+
+**Tabblad Lobby** (ook sessie plus CSRF): `GET api.php?action=lobby` geeft de instellingen en keuzes
+van lobby-video (`config`, `modi`, `effecten`, `geschiedenis`, `schermen`, `stap`, `videos`, `url`).
+`POST api.php?action=lobby` met `{csrf, modus | effect | geschiedenis | video | kleur}` en
+`POST api.php?action=lobby_uitlijnen` met `{csrf, scherm, element, dx, dy, ds}` schrijven
+`../lobby-video/config.json`, met dezelfde regels als het oude beheer. Waar lobby-video staat:
+`LOBBY_DIR` en `LOBBY_URL` in `lib.php` (in `config.php` aan te passen).
+
+**Tabblad Lichtkranten** (sessie plus CSRF): `GET api.php?action=lichtkrant` geeft
+`{tekens, rijen[6], films[6], regels[6], bijgewerkt}`; `films[i]` is een lijst van 0, 1 of 2 films
+`{dag, tijd, titel, zaal}` uit het programma op lichtkrant i (leeg: zelf getypt of leeg; de oude vorm,
+één film of null, wordt nog gelezen). `rijen[i]` is de tekst zonder opvulling; bij twee films zet het
+paneel daar de ruimte tussen de films al in. `regels[i]` is wat er echt op de lichtkrant moet staan:
+`rijen[i]` in het midden, met spaties opgevuld tot precies `tekens` (oneven rest: de extra spatie
+rechts). `POST api.php?action=lichtkrant` met `{csrf, tekens?, rijen?, films?}` bewaart
+`data/lichtkranten.json` (meer dan twee films op één lichtkrant wordt geweigerd).
+`GET lichtkrant.php` (sessie) is een pagina met alle `regels` achter elkaar als één regel en een kopieerknop. Tekens tellen als tekens,
+niet als bytes (é en € zijn één); een rij langer dan `tekens` wordt geweigerd, regeleinden en tabs
+worden spaties. `GET api.php?action=programma` geeft het filmprogramma `{dagen: [{dag, films}]}`
+(cache `data/programma-cache.json`, een minuut; bij een storing de versie van vandaag).
 
 ## 5. Bestanden
 
@@ -249,6 +335,12 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
   eigenaar het cmd-venster naar het scherm waar het moest gebeuren. Daarom is 'automatisch' het
   scherm van het venster waaruit gestart is, en kan het ook vast in de instelling.
 - **Een nieuwe laptop erft alleen de tekstlaag-instellingen**, niet de film van een andere laptop.
+- **Eén beheer voor laptops en lobby-video** (3 december, gevraagd door de eigenaar): tabbladen in
+  het paneel, **één wachtwoord** (dat van het paneel), de adressen van het lobbyscherm en de iPads
+  blijven hetzelfde, en `lobby-video/beheer.php` stuurt door naar `../laptops/index.php?tab=lobby`.
+  De oude code van `beheer.php` staat er nog onder (terug: de regels `header` en `exit` weghalen).
+  Het tabblad gebruikt de `config.php` van lobby-video, zodat modussen, effecten en schermen maar op
+  één plek staan. De effecten, videokeuze en iPads horen bij lobby-video, niet bij de laptops.
 - **Hardware-decoderen staat uit** (`hwdec="no"` in `controller.py`; commit "hardware uit", 22 november).
   Op een laptop crashte de speler stil, een paar seconden na de start, met een film uit
   `Animations\Cartoons`: `libmpv-2.dll` (build van 18 juni 2023) gaf steeds op hetzelfde adres een
@@ -272,6 +364,14 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
   mpv kan een overlay niet doorzichtig maken, dus de speler zet de laag tijdens het faden twintig
   keer per seconde opnieuw neer met een andere dekking. Het faden (1,5 s) is een constante; de
   seconden tekst en schoon zijn sinds 2 december instelbaar op het paneel (gevraagd door de eigenaar).
+- **Eigen tekst in plaats van alles** (4 december). De eigenaar wilde "een eigen tekst kunnen
+  invullen die getoond wordt" en koos uit drie mogelijkheden (in plaats van alles, in plaats van de
+  lijst met de titel erboven, erbij onderaan) voor "in plaats van alles". De tekst staat altijd precies in het midden en
+  trekt zich niets aan van Uitlijnen: Geheel staat standaard 7 % lager (voor titel plus lijst), en
+  daardoor zakte de eigen tekst eerst te laag en raakte een lange tekst de onderrand. Het paneel
+  zegt dat bij Uitlijnen. Te lang wordt geweigerd, niet ingekort (dezelfde eis als bij de
+  lichtkranten: nooit stil afbreken). Tonen zet een uitgeschakelde tekstlaag aan, want een tekst
+  invullen en niets zien is verwarrend; 'af en toe' blijft 'af en toe'.
 
 ## 9. Valkuilen in de techniek
 
@@ -344,13 +444,22 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
    (speellijsten, nieuwe laptop erft geen film), en op 22 november opnieuw (stand 'af en toe',
    springen naar een tijd, voortgangsbalk), en op 2 december (seconden van 'af en toe', klok,
    speellijsten bovenaan en mappen inklapbaar, Volgende vanaf de film die echt speelt).
-   Controleer met curl of ze op de hosting staan: de opdracht moet de velden `playlist`, `skip`,
-   `overlay.af_en_toe`, `overlay.ritme` en `seek.naar` bevatten. Speler
+   Op 3 december kwamen de tabbladen erbij; zet dan ook `lobby-video/beheer.php` (doorverwijzing)
+   in `/lab-1/lobby-video/`. Op 4 december kwam het nieuwe bestand `lichtkrant.php` erbij, en de
+   eigen tekst (`index.php`, `api.php`, `lib.php`). Controleer met curl of alles op de hosting staat: de opdracht moet de
+   velden `playlist`, `skip`, `overlay.af_en_toe`, `overlay.ritme`, `overlay.eigen_tekst` en `seek.naar` bevatten, en
+   `https://0111.nl/lab-1/lobby-video/beheer.php` moet doorsturen (302) naar het paneel. Speler
    en paneel van verschillende versies werken samen (hoofdstuk 4); alleen 'af en toe' en springen
-   naar een tijd doen dan gewoon aan of niets.
-8. **Op de laptops nog te testen** (22 november gebouwd, alleen met nep-mpv getest): doorspelen
+   naar een tijd doen dan gewoon aan of niets, en een oude speler toont bij een eigen tekst gewoon
+   het programma. De eigen tekst werkt op een laptop pas na `git pull` en een herstart van de speler.
+8. **Lichtkranten afmaken.** Het beheer staat er (6 rijen, films toekennen met één klik). Vraag de
+   eigenaar wat een lichtkrant technisch is (scherm met browser of echt LED-bord, en welk merk) en
+   hoe de tekst erop moet komen; `regels` in `api.php?action=lichtkrant` is de tekst die erop moet.
+   Films van morgen staan nu met alleen hun tijd op de lichtkrant; misschien wil hij daar "morgen" bij.
+9. **Op de laptops nog te testen** (22 november gebouwd, alleen met nep-mpv getest): doorspelen
    door de map, willekeurige start, scherm kiezen met twee echte schermen, faden bij 'af en toe'
-   op een trage laptop, springen naar een tijd.
+   op een trage laptop, springen naar een tijd. En de eigen tekst (4 december; getekend als
+   afbeelding en met een nep-laptop tegen een kopie van het paneel getest, nog niet in mpv).
 
 ## 11. Dit bestand bijhouden
 
