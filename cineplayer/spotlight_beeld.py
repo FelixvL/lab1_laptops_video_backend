@@ -16,6 +16,10 @@ De scènes (zie spotlight.draaiboek):
     verhaal   een paar zinnen over de film, regel voor regel, en de feiten (genre, duur, taal)
     wanneer   de eerstvolgende voorstelling groot, met aftellen, en de dagen daarna
     slot      poster, titel, QR-code naar de tickets en het logo
+    fotos     (alleen als de spotlight foto's heeft) de foto's als losse kaarten die in beeld vallen
+
+Bij een evenement zijn het dezelfde scènes met andere opschriften (film.labels), en kan er confetti
+vallen (film.confetti): een knal uit de twee onderhoeken bij de titel en de slotkaart, regen over de foto's.
 
 Het logo komt vaak terug (wens van de eigenaar): groot in de opening en de agenda, in de hoek van elk
 beeld, als contour die bij elke overgang even oplicht in het zwart, en als groot, vaag watermerk
@@ -23,19 +27,21 @@ beeld, als contour die bij elke overgang even oplicht in het zwart, en als groot
 
 Kleuren: wit, het goud van LAB-1, en een accentkleur die uit de poster wordt gehaald.
 Letters: Bebas Neue en (voor de kleine labels) Unibody 8 Pro, allebei van de lobby-website.
-De QR-code vraagt het pakket `segno`; ontbreekt dat, dan staat er alleen het adres.
+De QR-code staat als blokjes in film.json ("qr"); staat hij daar niet, dan maakt het pakket `segno`
+hem, en ontbreekt ook dat, dan staat er alleen het adres.
 """
 
 from __future__ import annotations
 
 import logging
 import math
+import random
 from dataclasses import dataclass
 from pathlib import Path
 
 from PyQt6.QtCore import QPointF, QRectF, Qt
 from PyQt6.QtGui import (QColor, QFont, QFontDatabase, QFontMetricsF, QImage, QLinearGradient, QPainter,
-                         QPainterPath, QRadialGradient)
+                         QPainterPath, QRadialGradient, QTransform)
 
 from .overlay import FONTS_DIR, _blurred, _draw_shadow, _font, _Tekst, _wrap, font_family
 from .spotlight import UIT_S, IN_S, Film, Scene, Stand
@@ -46,9 +52,11 @@ LOGO = Path(__file__).resolve().parent.parent / "beeld" / "lab1-logo.png"
 WIT = QColor(255, 255, 255)
 GOUD = QColor(240, 180, 84)
 # tot wanneer er in een scène iets beweegt (seconden); daarna staat het beeld stil tot het uitfaden
-ANIM_TOT = {"opening": 3.8, "titel": 4.4, "trailer": 1.6, "cast": 5.2, "agenda": 3.6, "verhaal": 5.4, "wanneer": 3.8,
-            "slot": 3.8}
-DIM = {"titel": 0.50, "cast": 0.64, "agenda": 0.74, "pers": 0.72, "verhaal": 0.66, "wanneer": 0.68}
+ANIM_TOT = {"opening": 3.8, "titel": 4.4, "trailer": 1.6, "cast": 5.2, "fotos": 5.5, "agenda": 3.6, "verhaal": 5.4,
+            "wanneer": 3.8, "slot": 3.8}
+DIM = {"titel": 0.50, "cast": 0.64, "fotos": 0.70, "agenda": 0.74, "pers": 0.72, "verhaal": 0.66, "wanneer": 0.68}
+# confetti (alleen als de spotlight kleuren opgeeft): scène → het moment van de knal uit de onderhoeken; None = alleen regen
+CONFETTI: dict[str, float | None] = {"titel": 1.7, "fotos": None, "slot": 1.3}
 # watermerk: de contour van het logo, groot en vaag achter de kaart: (hoogte, midden x, midden y, dekking) in delen van het beeld
 WATERMERK = {"cast": (1.55, 0.80, 0.62, 0.075), "pers": (1.30, 0.20, 0.55, 0.07), "verhaal": (1.05, 0.50, 0.52, 0.06)}
 LOGO_H = 0.38           # het logo in de opening, en de contour die bij elke overgang oplicht (zelfde plek en maat)
@@ -98,6 +106,12 @@ def uit(x: float) -> float:
 def zacht(x: float) -> float:
     x = _klem(x)
     return x * x * (3 - 2 * x)
+
+
+def terug(x: float) -> float:
+    """Landen met een kleine doorschieter (voor de foto's die in beeld vallen)."""
+    x = _klem(x) - 1
+    return 1 + 2.70158 * x ** 3 + 1.70158 * x ** 2
 
 
 def zwart(t: float, duur: float) -> float:
@@ -161,9 +175,13 @@ class Tekenaar:
         self.w, self.h = max(16, int(w)), max(9, int(h))
         self.mx = 0.06 * self.w
         self.poster = QImage(str(film.poster)) if film.poster else QImage()
-        self.accent = accent_van(self.poster)
+        self.accent = QColor(film.accent) if film.accent else accent_van(self.poster)
         self.logo_bron = QImage(str(LOGO)) if LOGO.is_file() else QImage()
-        self.qr = qr_matrix(film.url)
+        self.qr = film.qr or qr_matrix(film.url)
+        self.L = film.labels
+        self.fotos = [f for f in (QImage(str(b)) for b in film.fotos) if not f.isNull()]
+        self.snipperkleuren = [(QColor(k), QColor(k).darker(140)) for k in film.confetti]
+        self._regen, self._knal = self._maak_snippers() if self.snipperkleuren else ([], [])
         self._cache: dict = {}
         self._live: dict = {}       # tekst die elke seconde verandert (aftellen): klein houden
 
@@ -288,6 +306,86 @@ class Tekenaar:
         self._cache[key] = (img, pad, pw)
         return self._cache[key]
 
+    def _foto(self, i: int, hoogte: float, hoek: float) -> QImage:
+        """Foto i als kaart: witte rand, schaduw, een paar graden gedraaid. Het midden van het plaatje is het midden van de foto."""
+        key = ("foto", i, round(hoogte), round(hoek * 10))
+        img = self._cache.get(key)
+        if img is not None:
+            return img
+        bron = self.fotos[i]
+        fh = max(8, round(hoogte))
+        fw = max(8, round(fh * bron.width() / bron.height()))
+        rand, pad = max(3, round(fh * 0.035)), round(fh * 0.12)
+        kw, kh = fw + 2 * rand, fh + 2 * rand
+        maat = (kw + 2 * pad, kh + 2 * pad)
+        schaduw = QImage(*maat, QImage.Format.Format_ARGB32_Premultiplied)
+        schaduw.fill(Qt.GlobalColor.transparent)
+        q = QPainter(schaduw)
+        q.fillRect(QRectF(pad, pad + fh * 0.03, kw, kh), QColor(0, 0, 0))
+        q.end()
+        kaart = QImage(*maat, QImage.Format.Format_ARGB32_Premultiplied)
+        kaart.fill(Qt.GlobalColor.transparent)
+        q = QPainter(kaart)
+        q.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        q.setOpacity(0.8)
+        q.drawImage(0, 0, _blurred(schaduw, fh * 0.045))
+        q.setOpacity(1.0)
+        q.fillRect(QRectF(pad, pad, kw, kh), WIT)
+        q.drawImage(QRectF(pad + rand, pad + rand, fw, fh), bron)
+        q.end()
+        img = kaart.transformed(QTransform().rotate(hoek), Qt.TransformationMode.SmoothTransformation)
+        self._cache[key] = img = img.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
+        return img
+
+    def _maak_snippers(self) -> tuple[list[tuple], list[tuple]]:
+        """De snippers van de confetti: vaste willekeur, zodat elke ronde er hetzelfde uitziet."""
+        r, n = random.Random(11), len(self.snipperkleuren)
+        def vorm() -> tuple:    # (beginhoek, draaien per seconde, kantelen per seconde, maat, verhouding, kleur)
+            return (r.uniform(0, 6.28), r.uniform(-3.5, 3.5), r.uniform(2.5, 7.0), r.uniform(0.011, 0.021),
+                    r.uniform(0.45, 1.0), r.randrange(n))
+        # regen: (x, y aan het begin, valsnelheid, zwaai, zwaaitempo) + vorm; alles in delen van het beeld
+        regen = [(r.random(), r.random(), r.uniform(0.09, 0.22), r.uniform(0.004, 0.02), r.uniform(0.5, 1.5)) + vorm()
+                 for _ in range(80)]
+        # knal: (kant 0/1, snelheid opzij, snelheid omhoog, rem, vertraging) + vorm; in beeldhoogten per seconde
+        knal = [(k, r.uniform(0.2, 1.1), r.uniform(-1.85, -0.75), r.uniform(1.3, 1.9), r.uniform(0, 0.15)) + vorm()
+                for k in (0, 1) for _ in range(70)]
+        return regen, knal
+
+    def _confetti(self, p: QPainter, t: float, soort: str) -> None:
+        w, h = self.w, self.h
+        kleuren = self.snipperkleuren
+        p.setPen(Qt.PenStyle.NoPen)
+
+        def snipper(x: float, y: float, tt: float, v: tuple, a: float) -> None:
+            if y < -0.05 * h or y > 1.05 * h:
+                return
+            hoek0, draai, kantel, maat, verh, kleur = v
+            kant = math.cos(kantel * tt + hoek0)            # de snipper kantelt: smaller, en de achterkant is donkerder
+            b, hh = maat * h, maat * h * verh * max(0.18, abs(kant))
+            p.save()
+            p.translate(x, y)
+            p.rotate(math.degrees(hoek0 + draai * tt))
+            p.setOpacity(a)
+            p.fillRect(QRectF(-b / 2, -hh / 2, b, hh), kleuren[kleur][0 if kant >= 0 else 1])
+            p.restore()
+
+        knal_t = CONFETTI.get(soort)
+        regen = self._regen if knal_t is None else self._regen[:30]
+        for x0, y0, val, zwaai, tempo, *v in regen:
+            y = ((y0 + val * t) % 1.1 - 0.05) * h
+            snipper((x0 + zwaai * math.sin(v[0] + tempo * t)) * w, y, t, tuple(v), 0.9)
+        if knal_t is None or t < knal_t:
+            return
+        zwaarte = 0.5
+        for kant, vx, vy, rem, wacht, *v in self._knal:
+            tt = t - knal_t - wacht
+            if tt <= 0:
+                continue
+            e = (1 - math.exp(-rem * tt)) / rem            # met luchtweerstand: snel omhoog, dan dwarrelt het omlaag
+            x = (vx * e) * h
+            y = h * 1.02 + ((vy - zwaarte / rem) * e + zwaarte / rem * tt) * h
+            snipper(x if kant == 0 else w - x, y, tt, tuple(v), 0.95)
+
     def _achter(self, soort: str) -> QImage | None:
         """De ondergrond van een scène: donkerder gemaakte trailer met een vignet, of helemaal dicht."""
         if soort == "trailer":
@@ -357,7 +455,12 @@ class Tekenaar:
         p = QPainter(img)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        snippers = bool(self.snipperkleuren) and scene.soort in CONFETTI
+        if snippers and scene.soort != "fotos":                   # achter de tekst
+            self._confetti(p, t, scene.soort)
         getattr(self, "_s_" + scene.soort)(p, t, scene, stand)
+        if snippers and scene.soort == "fotos":                   # over de foto's heen
+            self._confetti(p, t, scene.soort)
         if scene.soort not in ("opening", "agenda", "slot"):      # die drie hebben het logo zelf al groot
             self._hoeklogo(p, uit(fase(t, 0.3, 0.8)))
         z = zwart(t, scene.duur)
@@ -381,7 +484,8 @@ class Tekenaar:
 
     def sleutel(self, index: int, scene: Scene, t: float, stand: Stand) -> tuple:
         """Verandert deze sleutel niet, dan is het beeld hetzelfde als het vorige en hoeft er niets te gebeuren."""
-        if scene.soort == "pers" or t < ANIM_TOT.get(scene.soort, 4.0) or t > scene.duur - UIT_S - 0.08:
+        if (scene.soort == "pers" or (self.snipperkleuren and scene.soort in CONFETTI)
+                or t < ANIM_TOT.get(scene.soort, 4.0) or t > scene.duur - UIT_S - 0.08):
             return index, int(t * 1000)
         return index, "stil", stand.regel, stand.aftel if scene.soort == "wanneer" else ""
 
@@ -431,8 +535,7 @@ class Tekenaar:
         fm = QFontMetricsF(f)
         tw, cap = fm.horizontalAdvance(titel), fm.capHeight()
         x0, y0 = (w - tw) / 2, h * 0.47 - cap / 2
-        label = self._tekst("NU TE ZIEN IN LAB-1" if stand.eerst else "BINNENKORT IN LAB-1",
-                            h * 0.024, GOUD, pixel=True)
+        label = self._tekst(self.L["titel"] if stand.eerst else self.L["geen"], h * 0.024, GOUD, pixel=True)
         self._zet(p, label, (w - label.w) / 2, y0 - h * 0.055 - label.cap, fase(t, 0.3, 0.6))
         n = len(titel)
         for i, ch in enumerate(titel):
@@ -471,9 +574,9 @@ class Tekenaar:
         p.fillRect(QRectF(self.mx, y - h * 0.004, max(4.0, w * 0.0035), h * 0.086), self.accent)
         titel = self._tekst(self.film.titel.upper(), h * 0.064, WIT, spatie=0.03)
         self._zet(p, titel, x, y, e)
-        regel = stand.regel or "BINNENKORT IN LAB-1"
+        regel = stand.regel or self.L["geen"]
         self._zet(p, self._tekst(regel, h * 0.036, GOUD, spatie=0.06), x, y + titel.cap + h * 0.016, e)
-        tag = self._tekst("TRAILER", h * 0.022, WIT, pixel=True)
+        tag = self._tekst(self.L["trailer"], h * 0.022, WIT, pixel=True)
         self._zet(p, tag, self.mx, h * 0.052, 0.75 * e)
 
     def _s_cast(self, p: QPainter, t: float, scene: Scene, stand: Stand) -> None:
@@ -502,7 +605,7 @@ class Tekenaar:
         cap = 0.7 * px
         y = (h - blok) / 2
         if namen:
-            self._zet(p, self._tekst("MET", h * 0.024, GOUD, pixel=True), kol_x, y, fase(t, 0.8, 0.5))
+            self._zet(p, self._tekst(self.L["cast"], h * 0.024, GOUD, pixel=True), kol_x, y, fase(t, 0.8, 0.5))
         y += h * 0.075
         for i, naam in enumerate(namen):
             a = uit(fase(t, 1.0 + i * 0.32, 0.55))
@@ -513,9 +616,38 @@ class Tekenaar:
             y += h * 0.012
             p.setOpacity(a)
             p.fillRect(QRectF(kol_x, y, min(kol_b, w * 0.09) * a, max(2.0, h * 0.004)), self.accent)
-            self._zet(p, self._tekst("REGIE", h * 0.024, GOUD, pixel=True), kol_x, y + h * 0.03, a)
-            x_naam = kol_x + self._tekst("REGIE", h * 0.024, GOUD, pixel=True).w + w * 0.02
+            lab = self._tekst(self.L["regie"], h * 0.024, GOUD, pixel=True)
+            self._zet(p, lab, kol_x, y + h * 0.03, a)
+            x_naam = kol_x + lab.w + w * 0.02
             self._zet(p, self._tekst(regie, px * 0.8), x_naam, y + h * 0.073 - cap * 0.8, a)
+
+    def _s_fotos(self, p: QPainter, t: float, scene: Scene, stand: Stand) -> None:
+        """De foto's van de website als losse kaarten: ze vallen één voor één in beeld, elk een beetje scheef."""
+        w, h = self.w, self.h
+        n = len(self.fotos)
+        if not n:
+            return
+        label = self._tekst(self.L["fotos"], h * 0.024, GOUD, pixel=True)
+        self._zet(p, label, (w - label.w) / 2, h * 0.105, fase(t, 0.3, 0.5))
+        hoogte = h * (0.54, 0.46, 0.40, 0.34)[n - 1]
+        stap = (0.0, 0.34, 0.27, 0.215)[n - 1]              # afstand tussen de middens, in beeldbreedten
+        for i, hoek in zip(range(n), (-5.0, 3.0, -3.5, 4.5)):
+            e = fase(t, 0.6 + i * 0.8, 0.75)
+            if e <= 0:
+                continue
+            img = self._foto(i, hoogte, hoek)
+            cx = w * (0.5 + (i - (n - 1) / 2) * stap)
+            cy = h * (0.465 + (0.02 if i % 2 else -0.012))
+            p.setOpacity(_klem(e * 3))
+            p.drawImage(QPointF(cx - img.width() / 2, cy - img.height() / 2 + (1 - terug(e)) * h * 0.5), img)
+        a = fase(t, 0.9 + n * 0.8, 0.6)
+        if self.film.fotos_tekst:
+            tekst = self.film.fotos_tekst.upper()
+            s = self._tekst(tekst, self._pas(tekst, h * 0.066, w * 0.84, 0.08), WIT, spatie=0.08)
+            self._zet(p, s, (w - s.w) / 2, h * 0.775, a)
+        if stand.regel:
+            s = self._tekst(stand.regel, self._pas(stand.regel, h * 0.042, w * 0.8, 0.06), GOUD, spatie=0.06)
+            self._zet(p, s, (w - s.w) / 2, h * 0.865, a)
 
     def _s_agenda(self, p: QPainter, t: float, scene: Scene, stand: Stand) -> None:
         """Wanneer de film in LAB-1 te zien is: links het logo groot, rechts elke dag met zijn tijden en zalen."""
@@ -527,20 +659,20 @@ class Tekenaar:
             lx, ly = w * 0.095, (h - logo.height()) / 2 - h * 0.035
             p.setOpacity(e)
             p.drawImage(QPointF(lx, ly + (1 - e) * h * 0.02), logo)
-            lab = self._tekst("NU IN DE BIOSCOOP", h * 0.024, GOUD, pixel=True)
+            lab = self._tekst(self.L["agenda_logo"], h * 0.024, GOUD, pixel=True)
             self._zet(p, lab, lx + (logo.width() - lab.w) / 2, ly + logo.height() + h * 0.05, fase(t, 0.9, 0.6))
             kol_x = lx + logo.width() + w * 0.075
         kb = w - self.mx - kol_x
         titel = self.film.titel.upper()
         rijen = stand.agenda
         n = max(1, len(rijen))
-        rh = min(h * 0.108, h * 0.60 / n)                # hoogte van één dag
+        rh = min(h * (0.108 if n > 3 else 0.135), h * 0.60 / n)     # hoogte van één dag (weinig dagen: groter)
         px_t = self._pas(titel, h * 0.115, kb)
         cap_t = 0.7 * px_t
         blok = h * 0.06 + cap_t + h * 0.07 + (n * rh if rijen else h * 0.2)
         y = (h - blok) / 2
         a = fase(t, 0.5, 0.6)
-        self._zet(p, self._tekst("TE ZIEN IN LAB-1" if rijen else "BINNENKORT IN LAB-1", h * 0.024, GOUD, pixel=True), kol_x, y, a)
+        self._zet(p, self._tekst(self.L["agenda"] if rijen else self.L["geen"], h * 0.024, GOUD, pixel=True), kol_x, y, a)
         y += h * 0.06
         a = uit(fase(t, 0.6, 0.7))
         self._zet(p, self._tekst(titel, px_t), kol_x + (1 - a) * w * 0.02, y, a)
@@ -549,7 +681,7 @@ class Tekenaar:
         p.fillRect(QRectF(kol_x, y, kb * uit(fase(t, 0.8, 0.8)), max(3.0, h * 0.005)), self.accent)
         y += h * 0.04
         if not rijen:
-            regel = "KIJK OP LAB-1.NL VOOR DE SPEELTIJDEN"
+            regel = self.L["geen_tijden"]
             self._zet(p, self._tekst(regel, self._pas(regel, h * 0.05, kb, 0.05), WIT, spatie=0.05), kol_x, y + h * 0.03,
                       fase(t, 1.2, 0.7))
             return
@@ -607,7 +739,7 @@ class Tekenaar:
         a_in = uit(fase(tl, 0.15, 0.55))
         a = a_in * (1 - fase(tl, per - 0.45, 0.35) if i < len(citaten) - 1 else 1.0)
         tekst, bron = citaten[i]
-        tekst = "“" + tekst.upper() + "”"
+        tekst = "“" + tekst.upper() + "”" if self.film.aanhaling else tekst.upper()
         px = h * 0.26
         while True:                                     # hooguit twee regels binnen 82 % van de breedte
             regels = _wrap(tekst, QFontMetricsF(_font(px, 0.02)), w * 0.82)
@@ -641,7 +773,7 @@ class Tekenaar:
         feiten = "  ·  ".join(f.upper() for f in self.film.feiten)
         blok = len(regels) * stap - cap * 0.5 + (h * 0.10 if feiten else 0)
         y = (h - blok) / 2 + h * 0.01
-        label = self._tekst("HET VERHAAL", h * 0.024, GOUD, pixel=True)
+        label = self._tekst(self.L["verhaal"], h * 0.024, GOUD, pixel=True)
         self._zet(p, label, (w - label.w) / 2, y - h * 0.07, fase(t, 0.4, 0.5))
         for i, r in enumerate(regels):
             a = uit(fase(t, 0.7 + i * 0.4, 0.7))
@@ -673,7 +805,7 @@ class Tekenaar:
             px = self._pas(groot, h * 0.24, kb)
             a = uit(fase(t, 0.6, 0.7))
             self._zet(p, self._tekst(groot, px), x, h * 0.36, a)
-            regel = "KIJK OP LAB-1.NL VOOR DE SPEELTIJDEN"
+            regel = self.L["geen_tijden"]
             self._zet(p, self._tekst(regel, self._pas(regel, h * 0.05, kb, 0.05), GOUD, spatie=0.05),
                       x, h * 0.36 + 0.7 * px + h * 0.06, fase(t, 1.2, 0.7))
             return
@@ -686,7 +818,7 @@ class Tekenaar:
         rijen = stand.daarna
         blok = h * 0.065 + cap + h * 0.05 + 0.7 * px2 + (h * 0.13 + len(rijen) * 0.7 * px3 * 1.6 if rijen else 0)
         y = (h - blok) / 2
-        self._zet(p, self._tekst("EERSTVOLGENDE VOORSTELLING", h * 0.024, GOUD, pixel=True), x, y, fase(t, 0.5, 0.5))
+        self._zet(p, self._tekst(self.L["wanneer"], h * 0.024, GOUD, pixel=True), x, y, fase(t, 0.5, 0.5))
         y += h * 0.065
         a = uit(fase(t, 0.7, 0.7))
         kop = self._tekst(stand.kop, px)
@@ -705,16 +837,19 @@ class Tekenaar:
                 punt = self._tekst("·", px2, WIT, spatie=0.05)
                 self._zet(p, punt, xx, y, a * 0.6)
                 xx += punt.w + px2 * 0.5
-            vast = self._tekst("BEGINT OVER", px2, GOUD, spatie=0.05)
-            self._zet(p, vast, xx, y, a)
-            klok = stand.aftel.replace("BEGINT OVER", "").strip()
-            self._zet(p, self._tekst(klok, px2, GOUD, spatie=0.05, live=True), xx + vast.w + px2 * 0.3, y, a)
+            if stand.aftel.startswith("BEGINT OVER "):     # de klok apart: die verspringt elke seconde
+                vast = self._tekst("BEGINT OVER", px2, GOUD, spatie=0.05)
+                self._zet(p, vast, xx, y, a)
+                klok = stand.aftel.replace("BEGINT OVER", "").strip()
+                self._zet(p, self._tekst(klok, px2, GOUD, spatie=0.05, live=True), xx + vast.w + px2 * 0.3, y, a)
+            else:                                           # NOG 84 DAGEN
+                self._zet(p, self._tekst(stand.aftel, px2, GOUD, spatie=0.05), xx, y, a)
         if rijen:
             y += 0.7 * px2 + h * 0.075
             a = fase(t, 1.9, 0.5)
             p.setOpacity(a)
             p.fillRect(QRectF(x, y - h * 0.03, min(kb, w * 0.09), max(2.0, h * 0.004)), self.accent)
-            self._zet(p, self._tekst("DAARNA", h * 0.024, GOUD, pixel=True), x, y, a)
+            self._zet(p, self._tekst(self.L["daarna"], h * 0.024, GOUD, pixel=True), x, y, a)
             y += h * 0.055
             kol = max(self._breedte(d, px3, 0.04) for d, _ in rijen) + w * 0.03
             for i, (dag, tijden) in enumerate(rijen):
@@ -752,11 +887,11 @@ class Tekenaar:
             self._zet(p, s, kol_x, y, fase(t, 1.1, 0.6))
             y += s.cap + h * 0.035
         if self.film.cast:
-            namen = "  ·  ".join(n.upper() for n in self.film.cast[:5])
+            namen = "  ·  ".join(n.upper() for n in self.film.cast[:6])
             s = self._tekst(namen, self._pas(namen, h * 0.034, kb, 0.06), WIT, spatie=0.06)
             self._zet(p, s, kol_x, y, fase(t, 1.25, 0.6) * 0.8)
             y += s.cap + h * 0.05
-        regel = stand.regel or "BINNENKORT IN LAB-1"
+        regel = stand.regel or self.L["geen"]
         s = self._tekst(regel, self._pas(regel, h * 0.066, kb, 0.04), GOUD, spatie=0.04)
         self._zet(p, s, kol_x, y, fase(t, 1.4, 0.6))
         if stand.daarna:                                # en de dagen daarna, klein eronder
@@ -790,10 +925,10 @@ class Tekenaar:
             tx = kol_x + kant + w * 0.025
         ruimte = w - self.mx - tx - (logo.width() + w * 0.03 if logo is not None else 0)
         adres = self.film.url.split("://")[-1].rstrip("/").upper() or "LAB-1.NL"
-        self._zet(p, self._tekst("SCAN VOOR TICKETS" if self.qr is not None else "TICKETS", h * 0.024, GOUD, pixel=True),
+        self._zet(p, self._tekst(self.L["tickets"] if self.qr is not None else "TICKETS", h * 0.024, GOUD, pixel=True),
                   tx, qy + h * 0.02, a)
         self._zet(p, self._tekst(adres, self._pas(adres, h * 0.05, ruimte, 0.04), WIT, spatie=0.04), tx, qy + h * 0.075, a)
-        kassa = "OF AAN DE KASSA"
+        kassa = self.L["kassa"]
         self._zet(p, self._tekst(kassa, self._pas(kassa, h * 0.04, ruimte, 0.06), WIT, spatie=0.06),
                   tx, qy + h * 0.145, a * 0.65)
         if logo is not None:

@@ -1,12 +1,19 @@
 """
-CinePlayer — Spotlight: één film uitgelicht, zonder Qt.
+CinePlayer — Spotlight: één film of één evenement uitgelicht, zonder Qt.
 
 Een spotlight is een map `spotlight/<naam>/` naast player.py (niet in git) met:
 
     film.json     titel, regie, cast, een paar zinnen, feiten, perscitaten, adres voor tickets,
                   en welke stukken van de trailer gebruikt worden
-    poster.jpg    de poster
+    poster.jpg    de poster (of .png)
     trailer.mp4   de trailer (elk formaat dat mpv speelt)
+    foto's        optioneel, hooguit vier: komen als losse kaarten in beeld (scène `fotos`)
+
+Een evenement is dezelfde map met in film.json `"soort": "evenement"`. Het staat niet in het
+filmprogramma van lab-1.nl, dus de data staan in film.json zelf (`"data"`: datum, begintijd, eindtijd).
+De kleine opschriften passen zich aan (LABELS) en zijn per spotlight te overschrijven (`"labels"`);
+zo wordt de cast-scène bij een dansavond "DE MUZIEK" met de stijlen. `"confetti"` (een lijst
+kleuren) laat het confetti regenen over de titel, de foto's en de slotkaart.
 
 De speler maakt daar een doorlopende voorstelling van (zie `draaiboek`): het LAB-1-logo, de titel
 die in beeld komt, stukken trailer met geluid, de cast naast de poster, de agenda (alle komende
@@ -30,6 +37,26 @@ from typing import Any
 
 from .programma import Dag
 
+# de kleine opschriften per soort spotlight; film.json mag ze stuk voor stuk overschrijven ("labels")
+LABELS: dict[str, dict[str, str]] = {
+    "film": {
+        "titel": "NU TE ZIEN IN LAB-1", "geen": "BINNENKORT IN LAB-1", "trailer": "TRAILER",
+        "cast": "MET", "regie": "REGIE", "fotos": "BEELDEN UIT DE FILM",
+        "agenda": "TE ZIEN IN LAB-1", "agenda_logo": "NU IN DE BIOSCOOP",
+        "geen_tijden": "KIJK OP LAB-1.NL VOOR DE SPEELTIJDEN", "verhaal": "HET VERHAAL",
+        "wanneer": "EERSTVOLGENDE VOORSTELLING", "daarna": "DAARNA",
+        "tickets": "SCAN VOOR TICKETS", "kassa": "OF AAN DE KASSA",
+    },
+    "evenement": {
+        "titel": "EVENEMENT IN LAB-1", "geen": "BINNENKORT IN LAB-1", "trailer": "SFEERIMPRESSIE",
+        "cast": "MET", "regie": "DOOR", "fotos": "ZO ZIET DAT ERUIT",
+        "agenda": "KOM NAAR LAB-1", "agenda_logo": "KEIZERSGRACHT 19 · EINDHOVEN",
+        "geen_tijden": "KIJK OP LAB-1.NL VOOR DE DATA", "verhaal": "WAT IS HET",
+        "wanneer": "DE EERSTVOLGENDE KEER", "daarna": "DAARNA",
+        "tickets": "SCAN VOOR TICKETS", "kassa": "KEIZERSGRACHT 19 · EINDHOVEN",
+    },
+}
+
 APP_ROOT = Path(__file__).resolve().parent.parent
 SPOTLIGHT_DIR = APP_ROOT / "spotlight"
 
@@ -45,6 +72,15 @@ _MND_KORT = ("JAN", "FEB", "MRT", "APR", "MEI", "JUN", "JUL", "AUG", "SEP", "OKT
 _RE_DATUM = re.compile(r"(\d{1,2})\s+([a-zé]+)\s+(\d{4})", re.I)
 _RE_HAAKJES = re.compile(r"\s*\(.*?\)\s*$", re.U)
 _RE_NAAM = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$")
+_RE_KLEUR = re.compile(r"^#[0-9a-fA-F]{6}$")
+_RE_UUR = re.compile(r"^(\d{1,2}):(\d{2})$")
+
+
+@dataclass
+class Voorstelling:
+    wanneer: datetime
+    zaal: str
+    tot: datetime | None = None     # eindtijd (alleen bij een evenement bekend)
 
 
 # ── de film ─────────────────────────────────────────────────────────────
@@ -65,6 +101,15 @@ class Film:
     stukken: list[tuple[float, float]] = field(default_factory=list)   # trailer op gewone snelheid, met geluid
     sfeer: list[tuple[float, float]] = field(default_factory=list)     # trailer vertraagd achter de kaarten
     geluid: bool = True
+    soort: str = "film"             # film of evenement
+    labels: dict[str, str] = field(default_factory=lambda: dict(LABELS["film"]))
+    aanhaling: bool = True          # de citaten tussen aanhalingstekens (bij een evenement zijn het geen citaten)
+    fotos: list[Path] = field(default_factory=list)                 # hooguit vier, voor de scène `fotos`
+    fotos_tekst: str = ""           # de regel onder de foto's
+    data: list[Voorstelling] = field(default_factory=list)          # vaste data (evenement): staan niet in het programma
+    accent: str = ""                # "#rrggbb"; leeg = uit de poster halen
+    confetti: list[str] = field(default_factory=list)               # kleuren "#rrggbb"; leeg = geen confetti
+    qr: list[list[bool]] | None = None                              # de QR-code naar `url`, als blokjes (rijen van 0 en 1)
 
 
 def _tekst(v: Any, maxlen: int = 400) -> str:
@@ -97,6 +142,46 @@ def _stukken(v: Any) -> list[tuple[float, float]]:
     return uit
 
 
+def _qr(v: Any) -> list[list[bool]] | None:
+    """`"qr": ["1110101…", …]`: de blokjes van de QR-code, zodat de laptop geen pakket nodig heeft om hem te maken."""
+    rijen = _lijst(v)
+    if not 21 <= len(rijen) <= 177 or any(not isinstance(r, str) or len(r) != len(rijen) or set(r) - {"0", "1"} for r in rijen):
+        return None
+    return [[c == "1" for c in r] for r in rijen]
+
+
+def _uur(v: Any) -> tuple[int, int] | None:
+    m = _RE_UUR.match(str(v).strip()) if isinstance(v, str) else None
+    if not m or int(m.group(1)) > 23 or int(m.group(2)) > 59:
+        return None
+    return int(m.group(1)), int(m.group(2))
+
+
+def _data(v: Any) -> list[Voorstelling]:
+    """`"data": [{"datum": "2026-12-04", "tijd": "20:00", "tot": "00:30", "zaal": ""}]` → voorstellingen.
+    Een eindtijd die vóór de begintijd ligt, is de volgende dag (na middernacht)."""
+    uit: list[Voorstelling] = []
+    for d in _lijst(v)[:60]:
+        if not isinstance(d, dict):
+            continue
+        begin = _uur(d.get("tijd"))
+        try:
+            dag = date.fromisoformat(str(d.get("datum")))
+        except ValueError:
+            continue
+        if begin is None:
+            continue
+        wanneer = datetime(dag.year, dag.month, dag.day, *begin)
+        tot, eind = None, _uur(d.get("tot"))
+        if eind is not None:
+            tot = datetime(dag.year, dag.month, dag.day, *eind)
+            if tot <= wanneer:
+                tot += timedelta(days=1)
+        uit.append(Voorstelling(wanneer, _tekst(d.get("zaal"), 24).upper(), tot))
+    uit.sort(key=lambda x: x.wanneer)
+    return uit
+
+
 def laad_film(map_: Path) -> Film | None:
     """Eén spotlight lezen; None als film.json ontbreekt of onleesbaar is."""
     try:
@@ -107,6 +192,14 @@ def laad_film(map_: Path) -> Film | None:
         return None
     tr = d.get("trailer")
     tr = tr if isinstance(tr, dict) else {"bestand": tr}
+    soort = "evenement" if d.get("soort") == "evenement" else "film"
+    labels = dict(LABELS[soort])
+    eigen = d.get("labels")
+    for k, t in (eigen.items() if isinstance(eigen, dict) else ()):
+        if k in labels and isinstance(t, str):
+            labels[k] = _tekst(t, 48).upper()
+    fotos = [f for f in (_bestand(map_, n, ()) for n in _lijst(d.get("fotos"))[:8]) if f is not None][:4]
+    confetti = d.get("confetti")
     citaten = []
     for c in _lijst(d.get("citaten")):
         if isinstance(c, dict) and _tekst(c.get("tekst")):
@@ -126,6 +219,13 @@ def laad_film(map_: Path) -> Film | None:
         stukken=_stukken(tr.get("stukken")),
         sfeer=_stukken(tr.get("sfeer")),
         geluid=d.get("geluid", True) is not False,
+        soort=soort, labels=labels,
+        aanhaling=d.get("aanhalingstekens", soort == "film") is not False,
+        fotos=fotos, fotos_tekst=_tekst(d.get("fotos_tekst"), 80),
+        data=_data(d.get("data")),
+        accent=d["accent"] if isinstance(d.get("accent"), str) and _RE_KLEUR.match(d["accent"]) else "",
+        confetti=[k for k in _lijst(confetti) if isinstance(k, str) and _RE_KLEUR.match(k)][:8],
+        qr=_qr(d.get("qr")),
     )
 
 
@@ -143,12 +243,6 @@ def vind_films(root: Path = SPOTLIGHT_DIR) -> list[Film]:
 
 
 # ── speeltijden van deze film, uit het programma van de site ────────────
-@dataclass
-class Voorstelling:
-    wanneer: datetime
-    zaal: str
-
-
 def _sleutel(titel: str) -> str:
     return re.sub(r"[^0-9a-z]+", "", _RE_HAAKJES.sub("", titel).casefold())
 
@@ -184,6 +278,14 @@ def voorstellingen(dagen: list[Dag] | None, titel: str, vandaag: date) -> list[V
     return uit
 
 
+def alle_voorstellingen(film: Film, dagen: list[Dag] | None, vandaag: date) -> list[Voorstelling]:
+    """Wat er over deze spotlight te weten is: de voorstellingen uit het programma van de site plus
+    de vaste data uit film.json (een evenement staat niet in het filmprogramma)."""
+    uit = voorstellingen(dagen, film.titel, vandaag) + list(film.data)
+    uit.sort(key=lambda v: v.wanneer)
+    return uit
+
+
 def dag_label(d: date, vandaag: date, uur: int | None = None) -> str:
     if d == vandaag:
         return "VANAVOND" if uur is not None and uur >= 18 else "VANDAAG"
@@ -213,10 +315,10 @@ def aftellen(seconden: float) -> str:
 class Stand:
     """Wat er op dit moment over de speeltijden te zeggen valt."""
     eerst: Voorstelling | None = None       # de eerstvolgende voorstelling
-    kop: str = ""                           # VANDAAG / VANAVOND / MORGEN / ZONDAG 6 DEC
-    tijd: str = ""                          # 21:05
-    zaal: str = ""                          # CINEMA 1
-    aftel: str = ""                         # BEGINT OVER 42:10 (alleen vandaag)
+    kop: str = ""                           # VANDAAG / VANAVOND / MORGEN / ZONDAG 6 DEC; NU BEZIG als het loopt
+    tijd: str = ""                          # 21:05; TOT 00:30 als het loopt
+    zaal: str = ""                          # CINEMA 1; bij een evenement met eindtijd: TOT 00:30
+    aftel: str = ""                         # BEGINT OVER 42:10 (vandaag) of NOG 84 DAGEN (evenement, verder weg)
     regel: str = ""                         # VANAVOND 21:05 · CINEMA 1 (onderbalk en titelkaart)
     daarna: list[tuple[str, list[str]]] = field(default_factory=list)   # [(ZA 5 DEC, [12:05, 19:15]), …]
     # alle komende voorstellingen per dag, de eerstvolgende inbegrepen: [(VANDAAG, [(21:05, CINEMA 1)]), …]
@@ -224,16 +326,24 @@ class Stand:
 
 
 def stand_op(vs: list[Voorstelling], nu: datetime, max_dagen: int = 4, agenda_dagen: int = 7) -> Stand:
-    komend = [v for v in vs if v.wanneer >= nu]
+    komend = [v for v in vs if (v.tot or v.wanneer) >= nu]      # met eindtijd: telt mee zolang het loopt
     if not komend:
         return Stand()
     e = komend[0]
     vandaag = nu.date()
-    st = Stand(eerst=e, kop=dag_label(e.wanneer.date(), vandaag, e.wanneer.hour),
-               tijd=e.wanneer.strftime("%H:%M"), zaal=e.zaal)
-    if e.wanneer.date() == vandaag:
-        st.aftel = "BEGINT OVER " + aftellen((e.wanneer - nu).total_seconds())
-    st.regel = " · ".join(x for x in (f"{st.kop} {st.tijd}", st.zaal) if x)
+    tot = e.tot.strftime("%H:%M") if e.tot else ""
+    if e.wanneer < nu:                                          # het evenement is nu bezig
+        st = Stand(eerst=e, kop="NU BEZIG", tijd=f"TOT {tot}", zaal=e.zaal)
+        st.regel = " · ".join(x for x in ("NU BEZIG", st.tijd, e.zaal) if x)
+    else:
+        st = Stand(eerst=e, kop=dag_label(e.wanneer.date(), vandaag, e.wanneer.hour),
+                   tijd=e.wanneer.strftime("%H:%M"), zaal=" · ".join(x for x in (f"TOT {tot}" if tot else "", e.zaal) if x))
+        dagen = (e.wanneer.date() - vandaag).days
+        if dagen == 0:
+            st.aftel = "BEGINT OVER " + aftellen((e.wanneer - nu).total_seconds())
+        elif dagen >= 2 and e.tot is not None:                  # een evenement verder weg: de dagen aftellen
+            st.aftel = f"NOG {dagen} DAGEN"
+        st.regel = " · ".join(x for x in (f"{st.kop} {st.tijd}" + (f" – {tot}" if tot else ""), e.zaal) if x)
     for v in komend[1:]:
         label = dag_kort(v.wanneer.date(), vandaag)
         if not st.daarna or st.daarna[-1][0] != label:
@@ -247,14 +357,14 @@ def stand_op(vs: list[Voorstelling], nu: datetime, max_dagen: int = 4, agenda_da
             if len(st.agenda) >= agenda_dagen:
                 break
             st.agenda.append((label, []))
-        st.agenda[-1][1].append((v.wanneer.strftime("%H:%M"), v.zaal))
+        st.agenda[-1][1].append((v.wanneer.strftime("%H:%M") + (v.tot.strftime(" – %H:%M") if v.tot else ""), v.zaal))
     return st
 
 
 # ── het draaiboek ───────────────────────────────────────────────────────
 @dataclass
 class Scene:
-    soort: str                      # opening, titel, trailer, cast, agenda, pers, verhaal, wanneer, slot
+    soort: str                      # opening, titel, trailer, cast, fotos, agenda, pers, verhaal, wanneer, slot
     duur: float                     # seconden op het scherm
     clips: list[tuple[float, float]] = field(default_factory=list)   # wat de trailer eronder speelt (van, tot)
     tempo: float = 1.0
@@ -317,6 +427,7 @@ def draaiboek(film: Film, trailer_duur: float) -> list[Scene]:
         kaart("titel", 8.0),
         trailer(0),
         kaart("cast", 7.0 + 0.7 * min(6, len(film.cast))) if film.cast or film.regie else None,
+        kaart("fotos", 5.0 + 1.6 * len(film.fotos)) if film.fotos else None,
         trailer(1),
         kaart("agenda", 11.0),
         kaart("pers", 3.4 * len(film.citaten) + 0.6) if film.citaten else None,

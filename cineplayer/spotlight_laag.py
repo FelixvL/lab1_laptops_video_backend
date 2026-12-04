@@ -12,7 +12,8 @@ CinePlayer — Spotlight afspelen: de regie over mpv en de beeldlaag.
     dan gebeurt er niets: dat spaart de laptop.
 
 Het programma van lab-1.nl wordt elke minuut opgehaald (zelfde manier als de tekstlaag) voor de
-speeltijden van deze film. Zolang de spotlight speelt staat de gewone tekstlaag uit.
+speeltijden van deze film; een evenement heeft zijn data in film.json. Zolang de spotlight speelt
+staat de gewone tekstlaag uit.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ from datetime import datetime
 from PyQt6.QtCore import QObject, QTimer
 from PyQt6.QtGui import QColor, QImage
 
-from .spotlight import Film, Scene, Stand, begin_van, draaiboek, plek, stand_op, totaal, voorstellingen
+from .spotlight import Film, Scene, Stand, alle_voorstellingen, begin_van, draaiboek, plek, stand_op, totaal
 from .spotlight_beeld import Tekenaar
 from .tekstlaag import _FeedWorker
 
@@ -141,7 +142,7 @@ class SpotlightLaag(QObject):
         if self.film is None:
             return Stand()
         nu = self._nu()
-        return stand_op(voorstellingen(self.dagen, self.film.titel, nu.date()), nu)
+        return stand_op(alle_voorstellingen(self.film, self.dagen, nu.date()), nu)
 
     # ── de lus ──────────────────────────────────────────────────────────
     def _zwart(self) -> None:
