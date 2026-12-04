@@ -99,6 +99,11 @@ de lobby-website.
 - **Hij wil het echte resultaat zien, geen omweg.** Een oplossing die vraagt om iets aan de
   lobby-website te veranderen of bestanden om te zetten, wijst hij af. Vraag bij twijfel eerst.
 - **Meld eerlijk wat niet getest is.** Hij test zelf op de echte laptops en stuurt foto's.
+- **Hij werkt voor LAB-1** en heeft toestemming om het materiaal van lab-1.nl te gebruiken (posters,
+  foto's, trailers); dat zei hij op 4 december bij de spotlights.
+- **Geen extra handelingen.** Voor een demo wil hij alleen `git pull` op de laptop en de PHP-bestanden
+  uploaden: niets met de hand kopiëren, geen `pip install`, geen instelwerk. "Dit is een demo, dus
+  hard met deze data" (4 december). Bouw dan geen instelbaarheid waar niet om gevraagd is.
 - Geheimen: het paneelwachtwoord en de API-sleutel staan in `php/config.php` (zijn pc) en in
   `settings.json` (per laptop, niet in git). Zet ze nooit in een bestand dat wel in git komt.
 
@@ -141,6 +146,19 @@ de lobby-website.
   titel en lijst zijn dan weg. Lange tekst wordt kleiner tot hij past. Hooguit 300 tekens en 8 regels.
   De stand (uit, aan, af en toe) geldt ook voor de eigen tekst; staat de tekstlaag uit, dan zet Tonen
   hem aan. Leeg (of Wissen) = weer het programma.
+- **Spotlight** (4 december; een demo, zie hoofdstuk 8): één film of één evenement uitgelicht, in een
+  lus tot je hem stopt. De laptop speelt de trailer en tekent er live een voorstelling overheen:
+  het LAB-1-logo dat volloopt, de titel letter voor letter, stukken trailer met geluid en een balk
+  onderin, de cast naast de poster, de **agenda** (alle komende dagen met tijden en zalen, uit het
+  programma van lab-1.nl), perscitaten, het verhaal, de eerstvolgende voorstelling met een klok die
+  aftelt, en een slotkaart met QR-code naar de tickets. Achter de kaarten speelt de trailer vertraagd
+  en zonder geluid. Het logo komt vaak terug: in de hoek, als contour die bij elke overgang oplicht
+  en als vaag watermerk achter de kaarten.
+  Er zitten **twee spotlights in de repository**: `behemoth` (film) en `vroegpieken` (evenement, met
+  de foto's van de website als kaarten, de muziekstijlen in plaats van de cast, beide data, en
+  confetti). Op het paneel, in de kaart **Spotlight** (onder de status): per spotlight een knop
+  Starten, en Stoppen. Een film of speellijst kiezen beëindigt hem ook; Vorige en Volgende gaan dan
+  naar de vorige of volgende scène. Zolang hij speelt staat de gewone tekstlaag uit.
 - **Meerdere laptops**: elke speler meldt zich met een naam (`player_id`, standaard de hostnaam).
 - **Kruisje** (verschijnt drie seconden bij muisbeweging): stopt de speler en toont een klein
   **instellingenvenster** met videomap, scherm, paneelgegevens, import van speellijsten
@@ -168,6 +186,7 @@ Status (zie `KioskWindow.status_snapshot`):
 | `position`, `duration`, `paused` | voortgang in seconden |
 | `overlay` | stand van de tekstlaag (`aan`, `af_en_toe`, `modus`, …), plus `programma` (ok/fout/laden), `films`, `titel`, `zichtbaar` (staat er nu tekst op het scherm), `klaar` (laag getekend: `rects` en miniatuur kloppen), `fase` en `fase_rest` (alleen bij 'af en toe': verborgen/in/zichtbaar/uit en de seconden tot de volgende fase), `rects`, `preview_at`, en soms `preview` (JPEG in base64) |
 | `settings_open` | true als het instellingenvenster open staat |
+| `spotlight` | `{actief, titel, scene, positie, duur, voorstelling, films}`: `actief` is de naam van de spotlight die speelt (of null), `scene` de scène van nu, `positie` en `duur` de plek in de lus (seconden), `voorstelling` de regel met de eerstvolgende voorstelling, `films` de spotlights op deze laptop als `{naam, titel}`. Tijdens een spotlight is `video` null en zijn `position` en `duration` die van de lus |
 | `error` | foutmelding voor het paneel, of leeg |
 | `hostname`, `version`, `videos_dir`, `seq_applied` | ter informatie |
 
@@ -178,6 +197,7 @@ Opdracht (zie `KioskWindow.apply_command`):
   "seq": 41,
   "video": "map/film.mp4",
   "playlist": null,
+  "spotlight": null,
   "skip": {"n": 0, "delta": 0},
   "seek": {"n": 3, "delta": 30, "naar": null},
   "rescan": 0,
@@ -215,10 +235,18 @@ Opdracht (zie `KioskWindow.apply_command`):
   (zo ziet het paneel of de laptop hem heeft; een speler van ervoor laat het veld weg en toont
   gewoon het programma).
 
+- `spotlight`: de naam van een map in `spotlight/` op de laptop, of null. Staat er een naam, dan
+  speelt de laptop die spotlight en niet `video` of `playlist`; bestaat hij op die laptop niet, dan
+  speelt de film gewoon door en staat de fout in `status.error`. Het paneel stuurt `cmd: spotlight`
+  met `naam` (leeg = stoppen); de server weigert een naam die de laptop niet in
+  `status.spotlight.films` meldt. `cmd: play` en `cmd: playlist` zetten `spotlight` op null. Tijdens
+  een spotlight is `skip` de volgende of vorige scène en doet `seek` niets. Een speler van ervoor
+  kent het veld niet en speelt gewoon door.
+
 **Paneel naar server** (ingelogde sessie plus CSRF-token, dus niet voor de speler):
 `GET api.php?action=players`, `GET api.php?action=status&player=<id>`,
 `POST api.php?action=command` met `{csrf, player, cmd, …}` waarbij `cmd` is
-`play | playlist | next | prev | seek | rescan | overlay | uitlijnen`, en `GET preview.php?player=<id>`.
+`play | playlist | spotlight | next | prev | seek | rescan | overlay | uitlijnen`, en `GET preview.php?player=<id>`.
 `player: "all"` werkt al voor `overlay` en `uitlijnen`; er is nog geen knop voor.
 
 **Tabblad Lobby** (ook sessie plus CSRF): `GET api.php?action=lobby` geeft de instellingen en keuzes
@@ -249,23 +277,37 @@ cineplayer/
   config.py              settings.json en state.json, parse_overlay, uitlijning, update_settings
   library.py             videomap inlezen, natuurlijk gesorteerd; resolve_video (geen pad-ontsnapping)
   remote.py              post_status + Poller (QThread) naar api.php
-  controller.py          libmpv: play, play_list, step, seek, hervatten, set_overlay
+  controller.py          libmpv: play, play_list, step, seek, hervatten, set_overlay, tempo en geluidssterkte
   programma.py           feed lab-1.nl/list2 lezen; lijst, titel en highlight zoals index.php van de site
   overlay.py             tekstlaag tekenen als QImage: Bebas Neue, maten uit de CSS van de site
   tekstlaag.py           tekstlaag bijhouden: feed per minuut, hertekenen, miniatuur, in mpv zetten, faden
   ritme.py               ritme van de stand 'af en toe': fase en dekking op tijdstip t (geen Qt)
   scherm.py              op welk scherm de speler komt: instelling, of waar het cmd-venster stond
   playlists.py           speellijstbestanden lezen, bewaren in playlists/, films opzoeken
+  spotlight.py           spotlight zonder Qt: film.json lezen, speeltijden en data, de stand (aftellen), het draaiboek
+  spotlight_beeld.py     spotlight tekenen: per scène de laag over de trailer (losse plaatjes, 25 keer per seconde)
+  spotlight_laag.py      spotlight afspelen: stuurt mpv (springen, tempo, geluid) en zet de laag erin
   main_window.py         KioskWindow: alles aan elkaar; opdrachten toepassen; status
   settings_window.py     het kleine instellingenvenster na het kruisje
 fonts/                   Bebas Neue en Unibody 8 Pro (van de lobby-website)
+beeld/lab1-logo.png      het LAB-1-logo, wit op doorzichtig (van de site, vergroot en strak gemaakt)
+spotlight/<naam>/        één spotlight: film.json, poster, trailer.mp4 en eventueel foto's. In git: behemoth, vroegpieken
 tools/dev_server.py      bootst api.php na op poort 8765, zonder login, meerdere spelers
 tests/                   pytest: library, config, verbinding, programma-logica, speellijsten, tekstlaag, ritme,
-                         opdrachten, scherm, kioskvenster met nep-mpv (doorspelen, willekeurige start)
+                         opdrachten, scherm, kioskvenster met nep-mpv (doorspelen, willekeurige start), spotlight
 ```
 
+`spotlight/<naam>/film.json`: `titel`, `kop`, `regie`, `cast`, `tekst`, `feiten`, `citaten` (`tekst`,
+`bron`), `url` (tickets), `poster`, `trailer` (`bestand`, `stukken` = stukken op gewone snelheid met
+geluid, `sfeer` = stukken die vertraagd achter de kaarten spelen; seconden `[van, tot]`), `geluid` en
+`qr` (de blokjes van de QR-code, zodat de laptop geen extra pakket nodig heeft). Een evenement heeft
+daarbij `"soort": "evenement"`, `data` (`datum`, `tijd`, `tot`: het staat niet in het filmprogramma),
+`fotos`, `fotos_tekst`, `labels` (de kleine opschriften; standaard in `LABELS` in `spotlight.py`),
+`accent` en `confetti` (kleuren). Alleen bestandsnamen uit de eigen map tellen.
+
 Niet in git, per laptop: `settings.json` (kopieer `settings.example.json`), `state.json`,
-`player.log`, `programma-cache.json`, `playlists/`, de inhoud van `videos/`, `libmpv-2.dll`.
+`player.log`, `programma-cache.json`, `playlists/`, de inhoud van `videos/`, `libmpv-2.dll`, en de
+voorbeeldopnamen `spotlight/voorbeeld-*`.
 
 ## 6. Een laptop inrichten
 
@@ -372,6 +414,29 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
   zegt dat bij Uitlijnen. Te lang wordt geweigerd, niet ingekort (dezelfde eis als bij de
   lichtkranten: nooit stil afbreken). Tonen zet een uitgeschakelde tekstlaag aan, want een tekst
   invullen en niets zien is verwarrend; 'af en toe' blijft 'af en toe'.
+- **Spotlight is een demo, hard met deze data** (4 december). De eigenaar vroeg: "ga helemaal los met
+  1 film ... noem de acteurs, gebruik stukken van de trailer ... ik wil de potentie zien ... impress
+  me", daarna "gebruik ook het logo van lab 1", en "doe hetzelfde met 1 voorbeeld evenement"
+  (lab-1.nl/event/vroegpieken). Zijn eisen na de eerste versie: **heel duidelijk laten zien wanneer
+  het in LAB-1 te zien is, de komende dagen** (vandaar de aparte agenda-scène en de regel met de
+  eerstvolgende voorstelling in bijna elk beeld), **het logo regelmatiger tussendoor**, en **soms
+  sfeervol, subtiel de contouren van het logo**. Toen het instelbaar begon te worden zei hij: "dit is
+  een demo test, dus hard met deze data, ik moet geen andere handelingen hoeven doen dan git pull en
+  upload". Daarom zitten de twee spotlights met poster, trailer en foto's ín git (eerst stond
+  `spotlight/` in `.gitignore`; toen meldde de laptop "geen spotlights") en staat de QR-code als
+  blokjes in film.json (geen `pip install segno`). Er is bewust geen knop om een spotlight te maken.
+- **Het is dynamisch, geen gerenderde film** (zijn vraag van 4 december). De laptop tekent alles
+  live; speeltijden en aftellen komen elke minuut uit het programma van de site. De opnamen
+  `spotlight/voorbeeld-*.mp4` zijn alleen gemaakt om het zonder laptop te laten zien. Wat nog met de
+  hand is gevuld: poster, trailerbestand, teksten, en welke stukken van de trailer (zie hoofdstuk 10).
+- **Bij de spotlight mag het beeld wel donker**: de kaarten leggen 50 tot 74 % zwart over de vertraagde
+  trailer, opening en slotkaart zijn helemaal dicht. Het besluit "geen donkere laag over de film"
+  hierboven gaat over de gewone tekstlaag.
+- **Gegevens van de voorbeelden.** Behemoth: de website noemt Matthew Lillard en niet Eva Victor, de
+  poster noemt Eva Victor; beide staan in de cast. De perscitaten zijn van de tekstkaarten in de
+  trailer gelezen. Vroeg Pieken: de website noemt 4 december 2026 (20:00 tot 00:30) en "26 Feb";
+  het jaar 2027 en dezelfde tijden voor februari zijn door Claude aangenomen. De trailer van
+  Behemoth komt van YouTube (20th Century Studios NL), die van Vroeg Pieken van het kanaal van LAB-1.
 
 ## 9. Valkuilen in de techniek
 
@@ -420,6 +485,20 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
   toont 'Faulting module name' en 'Fault offset'. Steeds dezelfde offset is een vaste fout; de
   'time stamp' van een dll is de bouwdatum (hex, seconden sinds 1970). Zo bleek op 22 november
   `libmpv-2.dll` van juni 2023 de boosdoener.
+- **Spotlight en mpv**: de trailer speelt in mpv; de laag regelt de rest. Elke scène komt uit zwart en
+  gaat naar zwart (0,5 en 0,35 s); onder dat zwart springt mpv naar het volgende stuk en verandert het
+  tempo (kaarten 0,5, trailerstukken 1,0) en het geluid. `SpotlightLaag.stop()` zet tempo en geluid
+  terug; gebeurt dat niet, dan speelt de volgende film vertraagd en stil.
+- **Spotlight en rekentijd**: alles wat duur is (schaduw vervagen, poster met gloed, logo, contour,
+  fotokaarten) wordt één keer gemaakt (`Tekenaar.warm`) en daarna alleen verschoven. `sleutel()` zegt
+  of een beeld anders is dan het vorige; staat alles stil, dan gaat er niets naar mpv. Confetti maakt
+  elk beeld anders: die scènes tekenen 25 keer per seconde. Is een laptop te traag, dan tekent hij
+  minder beelden per seconde (tot 8), de film hapert niet.
+- **Vervagen vraagt `QApplication`**, niet `QGuiApplication` (`_blurred` gebruikt een QGraphicsScene):
+  een los script met `QGuiApplication` crasht zonder melding.
+- **Ingebrande ondertitels en tekstkaarten in een trailer**: kies `sfeer`-stukken zonder, want onder
+  een kaart staat zo'n ondertitel dwars door de tekst. Een stuk begint precies op de opgegeven
+  seconde: een tekstkaart die 0,1 s eerder eindigt, zie je nog net.
 
 ## 10. Wat er nog ligt
 
@@ -446,7 +525,8 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
    speellijsten bovenaan en mappen inklapbaar, Volgende vanaf de film die echt speelt).
    Op 3 december kwamen de tabbladen erbij; zet dan ook `lobby-video/beheer.php` (doorverwijzing)
    in `/lab-1/lobby-video/`. Op 4 december kwam het nieuwe bestand `lichtkrant.php` erbij, en de
-   eigen tekst (`index.php`, `api.php`, `lib.php`). Controleer met curl of alles op de hosting staat: de opdracht moet de
+   eigen tekst en de spotlight (`index.php`, `api.php`, `lib.php`; de opdracht moet dan ook het veld
+   `spotlight` bevatten). Controleer met curl of alles op de hosting staat: de opdracht moet de
    velden `playlist`, `skip`, `overlay.af_en_toe`, `overlay.ritme`, `overlay.eigen_tekst` en `seek.naar` bevatten, en
    `https://0111.nl/lab-1/lobby-video/beheer.php` moet doorsturen (302) naar het paneel. Speler
    en paneel van verschillende versies werken samen (hoofdstuk 4); alleen 'af en toe' en springen
@@ -460,6 +540,19 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
    door de map, willekeurige start, scherm kiezen met twee echte schermen, faden bij 'af en toe'
    op een trage laptop, springen naar een tijd. En de eigen tekst (4 december; getekend als
    afbeelding en met een nep-laptop tegen een kopie van het paneel getest, nog niet in mpv).
+   En de **spotlight** (4 december): getest met nep-mpv, met een opname waarin dezelfde tekencode
+   met ffmpeg over de trailer is gelegd, en het paneel met een nep-laptop. Nog niet in echte mpv op
+   Windows: springen onder het zwart, tempo 0,5, geluid in- en uitfaden, en of een trage laptop de
+   25 beelden per seconde haalt (zonder hardware-decoderen een 1080p-trailer plus de laag).
+10. **Spotlight met alleen een naam** (gevraagd als vraag, niet als opdracht, 4 december). Nu vult
+   iemand de map met de hand. De filmpagina op lab-1.nl heeft alles behalve het trailerbestand en
+   perscitaten: titel, poster, cast, regie, feiten, tekst en het YouTube-nummer van de trailer; een
+   evenementpagina heeft poster, foto's, tekst, data en soms een trailer. Te bouwen: een script dat
+   van een adres een map maakt (`tools/spotlight_maken.py`, nog niet geschreven). Het lastige deel is
+   de trailer ophalen (yt-dlp, breekt geregeld) en goede stukken kiezen: zonder opgave neemt het
+   draaiboek zelf drie stukken van tien seconden, en dan kan er een tekstkaart of ondertitel in zitten.
+11. **Trailers in git** maken de repository 36 MB groter per twee spotlights. Voor meer dan een demo:
+   de trailers op de hosting zetten en door de speler laten ophalen.
 
 ## 11. Dit bestand bijhouden
 

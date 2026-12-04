@@ -12,8 +12,8 @@ from PyQt6.QtGui import QColor, QImage
 from PyQt6.QtWidgets import QApplication
 
 from cineplayer.programma import lees_feed
-from cineplayer.spotlight import (Scene, aftellen, begin_van, dag_datum, draaiboek, laad_film, plek, stand_op,
-                                  totaal, vind_films, voorstellingen)
+from cineplayer.spotlight import (SPOTLIGHT_DIR, Scene, aftellen, alle_voorstellingen, begin_van, dag_datum,
+                                  draaiboek, laad_film, plek, stand_op, totaal, vind_films, voorstellingen)
 
 FEED = """Vrijdag  4 december 2026
 14:00\t    Behemoth!                                Cinema 3
@@ -187,3 +187,82 @@ def test_stilstaand_beeld_wordt_niet_opnieuw_getekend(app, tmp_path: Path) -> No
     assert tk.sleutel(i, s, 6.0, a) == tk.sleutel(i, s, 6.3, a)     # er beweegt niets: zelfde beeld
     assert tk.sleutel(i, s, 6.0, a) != tk.sleutel(i, s, 6.3, b)     # de aftelklok is versprongen
     assert tk.sleutel(i, s, 1.0, a) != tk.sleutel(i, s, 1.04, a)    # de scène komt nog in beeld
+
+
+# ── evenement ───────────────────────────────────────────────────────────
+def maak_evenement(tmp_path: Path, **extra) -> Path:
+    m = maak_film(tmp_path, soort="evenement", titel="Vroeg Pieken", cast=["80s", "90s"], regie="Jij",
+                  labels={"cast": "De muziek", "bestaatniet": "x"},
+                  citaten=[{"tekst": "De eerste 10: gratis ticket", "bron": "Beloond"}],
+                  fotos=["foto-1.png", "../elders.png", "ontbreekt.png"], fotos_tekst="Confetti",
+                  data=[{"datum": "2027-02-26", "tijd": "20:00", "tot": "00:30"},
+                        {"datum": "2026-12-04", "tijd": "20:00", "tot": "00:30"},
+                        {"datum": "geen datum", "tijd": "20:00"}, {"datum": "2026-12-05", "tijd": "25:00"}],
+                  accent="#3d5bff", confetti=["#ffe84a", "rood", "#ff4fa3"],
+                  qr=["1" * 21] * 21, **extra)
+    img = QImage(60, 40, QImage.Format.Format_RGB32)
+    img.fill(QColor(200, 60, 120))
+    img.save(str(m / "foto-1.png"))
+    return m
+
+
+def test_evenement_lezen(app, tmp_path: Path) -> None:
+    f = laad_film(maak_evenement(tmp_path))
+    assert f.soort == "evenement" and not f.aanhaling
+    assert f.labels["cast"] == "DE MUZIEK" and f.labels["trailer"] == "SFEERIMPRESSIE"   # eigen opschrift, rest standaard
+    assert "bestaatniet" not in f.labels
+    assert [x.name for x in f.fotos] == ["foto-1.png"]                 # alleen wat echt in de map staat
+    assert [v.wanneer.strftime("%Y-%m-%d %H:%M") for v in f.data] == ["2026-12-04 20:00", "2027-02-26 20:00"]
+    assert f.data[0].tot == datetime(2026, 12, 5, 0, 30)               # eindtijd na middernacht = de volgende dag
+    assert f.accent == "#3d5bff" and f.confetti == ["#ffe84a", "#ff4fa3"]
+    assert f.qr is not None and len(f.qr) == 21 and f.qr[0][0] is True
+    assert laad_film(maak_film(tmp_path)).soort == "film"              # zonder "soort" is het een film
+    assert laad_film(maak_film(tmp_path, qr=["10", "01"])).qr is None  # geen geldige QR-code: dan maar zonder
+
+
+def test_stand_van_een_evenement(app, tmp_path: Path) -> None:
+    f = laad_film(maak_evenement(tmp_path))
+    vs = alle_voorstellingen(f, lees_feed(FEED), date(2026, 12, 4))    # staat niet in het filmprogramma: uit film.json
+    voor = stand_op(vs, datetime(2026, 12, 4, 19, 21, 30))
+    assert voor.regel == "VANAVOND 20:00 – 00:30" and voor.aftel == "BEGINT OVER 38:30" and voor.zaal == "TOT 00:30"
+    assert voor.agenda == [("VANDAAG", [("20:00 – 00:30", "")]), ("VRIJDAG 26 FEB", [("20:00 – 00:30", "")])]
+    bezig = stand_op(vs, datetime(2026, 12, 4, 23, 5))                 # het loopt: telt nog mee tot de eindtijd
+    assert bezig.kop == "NU BEZIG" and bezig.tijd == "TOT 00:30" and bezig.regel == "NU BEZIG · TOT 00:30"
+    assert bezig.daarna == [("VR 26 FEB", ["20:00"])]
+    erna = stand_op(vs, datetime(2026, 12, 6, 15, 0))
+    assert erna.kop == "VRIJDAG 26 FEB" and erna.aftel == "NOG 82 DAGEN"
+    assert stand_op(vs, datetime(2027, 3, 1, 12, 0)).eerst is None     # alles geweest
+
+
+def test_evenement_tekent_met_fotos_en_confetti(app, tmp_path: Path) -> None:
+    from cineplayer.spotlight_beeld import Tekenaar
+    f = laad_film(maak_evenement(tmp_path))
+    scenes = draaiboek(f, 124.0)
+    soorten = [s.soort for s in scenes]
+    assert soorten.index("fotos") == soorten.index("cast") + 1         # de foto's komen na de muziek
+    assert "fotos" not in [s.soort for s in draaiboek(laad_film(maak_film(tmp_path)), 124.0)]   # zonder foto's geen scène
+    stand = stand_op(alle_voorstellingen(f, None, date(2026, 12, 4)), datetime(2026, 12, 4, 19, 21, 30))
+    tk = Tekenaar(f, 640, 360)
+    assert tk.accent.name() == "#3d5bff" and tk.qr == f.qr
+    for s in scenes:
+        img = tk.beeld(s, s.duur * 0.6, stand)
+        assert (img.width(), img.height()) == (640, 360)
+        assert alfa(tk.beeld(s, 0.0, stand), 0.5, 0.5) == 255
+    i = soorten.index("fotos")
+    midden = tk.beeld(scenes[i], scenes[i].duur * 0.6, stand)
+    assert alfa(midden, 0.5, 0.47) == 255                              # daar ligt de foto (dekkend)
+    assert tk.sleutel(i, scenes[i], 7.0, stand) != tk.sleutel(i, scenes[i], 7.04, stand)   # confetti: elk beeld is anders
+
+
+# ── wat er met git meekomt ──────────────────────────────────────────────
+@pytest.mark.parametrize("naam, soort", [("behemoth", "film"), ("vroegpieken", "evenement")])
+def test_meegeleverde_spotlights_zijn_compleet(naam: str, soort: str) -> None:
+    """De twee voorbeelden zitten in de repository: na git pull moet een laptop ze zonder meer kunnen spelen."""
+    f = laad_film(SPOTLIGHT_DIR / naam)
+    assert f is not None and f.soort == soort
+    assert f.trailer is not None and f.poster is not None
+    assert f.qr is not None                                            # QR-code erbij: geen extra pakket nodig
+    assert f.stukken and f.sfeer and f.tekst and f.cast
+    assert naam in [x.naam for x in vind_films()]
+    if soort == "evenement":
+        assert len(f.fotos) == 3 and len(f.data) == 2 and f.confetti
