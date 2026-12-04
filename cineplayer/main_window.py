@@ -5,7 +5,8 @@ Eén fullscreen venster zonder rand met twee bladen:
   0  rustscherm (zwart, één regel tekst)       — geen video gekozen / video niet gevonden
   1  video (mpv in een native child-venster)   — de videomap die doorspeelt (vanaf de gekozen
                                                  film, bij het opstarten een willekeurige) of een
-                                                 speellijst, met optioneel de tekstlaag
+                                                 speellijst, met optioneel de tekstlaag; of een
+                                                 spotlight (één film uitgelicht, zie spotlight.py)
 
 Het venster past opdrachten van het paneel toe (`apply_command`), houdt de
 videomap en de speellijsten bij en levert elke halve seconde een statusmomentopname
@@ -39,6 +40,8 @@ from .library import resolve_video, scan_videos
 from .playlists import Playlist, basename_index, delete_playlist, import_playlist, load_playlists
 from .remote import Poller
 from .scherm import kies_scherm
+from .spotlight import Film, vind_films
+from .spotlight_laag import SpotlightLaag
 from .tekstlaag import Tekstlaag
 
 _log = logging.getLogger("cineplayer.window")
@@ -52,6 +55,7 @@ CLOSE_SIZE = 48
 CLOSE_MARGIN = 16
 LIST_PREFIX = "speellijst:"  # merkteken in _current_video_abs als er een speellijst speelt
 MAP_PREFIX = "map:"          # merkteken als de videomap doorspeelt (gevolgd door de startfilm)
+SPOT_PREFIX = "spotlight:"   # merkteken als er een spotlight speelt (gevolgd door de naam)
 
 
 class CloseButton(QWidget):
@@ -123,6 +127,8 @@ class KioskWindow(QMainWindow):
         self.videos: list[str] = []
         self.playlists: list[Playlist] = load_playlists()
         self.playlist_info: list[dict] = []     # per speellijst {name, count, missing}, voor paneel en venster
+        self.spot_films: list[Film] = vind_films()      # de spotlights op deze laptop (map spotlight/)
+        self._spot_fout = ""                    # gevraagde spotlight staat niet op deze laptop
         self._list_files: list[Path] = []       # de films die mpv nu achter elkaar speelt (speellijst of de map)
         self._list_index = -1
         self._map_rel: list[str] = []           # als de map doorspeelt: dezelfde films als relatief pad (anders leeg)
@@ -166,6 +172,8 @@ class KioskWindow(QMainWindow):
         self.ctrl.error.connect(self._on_player_error)
         # Tekstlaag: het filmprogramma over de video (aan/uit vanaf het paneel)
         self.tekstlaag = Tekstlaag(self.ctrl, cfg.programma_url, cfg.overlay_uitlijning, self)
+        # Spotlight: één film uitgelicht met trailer, poster, cast en speeltijden (vanaf het paneel)
+        self.spotlight = SpotlightLaag(self.ctrl, cfg.programma_url, self)
 
         quit_action = QAction("Afsluiten", self)
         quit_action.setShortcut(QKeySequence("Ctrl+Q"))
@@ -292,6 +300,7 @@ class KioskWindow(QMainWindow):
         self._save_positions()
         if self.poller is not None:
             self.poller.stop()
+        self.spotlight.sluit()
         self.tekstlaag.stop()
         self.ctrl.terminate()
         self.state.save()
@@ -312,6 +321,7 @@ class KioskWindow(QMainWindow):
         self._settings_open = True
         self._save_positions()
         self.tekstlaag.set_actief(False)
+        self.spotlight.stop()
         self.ctrl.stop()
         self._current_video_abs = ""
         self._close_timer.stop()
@@ -420,7 +430,11 @@ class KioskWindow(QMainWindow):
         """Tekstlaag even groot als het videovenster, in fysieke pixels (mpv tekent in schermpixels)."""
         dpr = self.video.devicePixelRatioF()
         actief = self.stack.currentIndex() == PAGE_VIDEO and bool(self._current_video_abs)
-        self.tekstlaag.set_actief(actief, round(self.video.width() * dpr), round(self.video.height() * dpr))
+        w, h = round(self.video.width() * dpr), round(self.video.height() * dpr)
+        spot = self._current_video_abs.startswith(SPOT_PREFIX)
+        self.tekstlaag.set_actief(actief and not spot, w, h)       # de spotlight tekent zijn eigen laag
+        if spot:
+            self.spotlight.set_maat(w, h)
 
     # ── sluitkruisje / muis ─────────────────────────────────────────────
     def _poll_mouse(self) -> None:
@@ -455,6 +469,7 @@ class KioskWindow(QMainWindow):
 
     # ── videomap ────────────────────────────────────────────────────────
     def rescan(self) -> None:
+        self.spot_films = vind_films()
         videos = scan_videos(self.cfg.videos_dir)
         if videos != self.videos:
             self.videos = videos
@@ -503,6 +518,8 @@ class KioskWindow(QMainWindow):
         playlist = str(playlist) if isinstance(playlist, str) and playlist else None
         if playlist:
             video = None
+        spot = cmd.get("spotlight")
+        spot = str(spot) if isinstance(spot, str) and spot else None
         try:
             rescan = int(cmd.get("rescan", 0))
         except (TypeError, ValueError):
@@ -526,7 +543,9 @@ class KioskWindow(QMainWindow):
         elif seek_n != self.state.seek_n:
             self.state.seek_n = seek_n
             bijzaak = True
-            if seek_naar is not None:
+            if self.spotlight.actief:
+                pass                        # in een spotlight bepaalt het draaiboek waar de trailer is
+            elif seek_naar is not None:
                 if self.ctrl.seek_naar(seek_naar):
                     _log.info("spring naar %d:%02d", int(seek_naar) // 60, int(seek_naar) % 60)
             elif seek_delta and self.ctrl.seek(seek_delta):
@@ -539,7 +558,10 @@ class KioskWindow(QMainWindow):
         elif skip_n != self.state.skip_n:
             self.state.skip_n = skip_n
             bijzaak = True
-            if skip_delta and self.ctrl.step(int(skip_delta)):
+            if skip_delta and self.spotlight.actief:
+                if self.spotlight.stap(int(skip_delta)):
+                    _log.info("spotlight: %s scène", "volgende" if skip_delta > 0 else "vorige")
+            elif skip_delta and self.ctrl.step(int(skip_delta)):
                 _log.info("speellijst: %s film", "volgende" if skip_delta > 0 else "vorige")
 
         overlay = parse_overlay(cmd.get("overlay"), self.tekstlaag.basis_uitlijning)
@@ -548,12 +570,14 @@ class KioskWindow(QMainWindow):
             bijzaak = True
             self.tekstlaag.configure(overlay)
 
-        differs = video != self.state.video or playlist != self.state.playlist
+        differs = video != self.state.video or playlist != self.state.playlist or spot != self.state.spotlight
         self.state.video, self.state.playlist, self.state.seq = video, playlist, seq
+        self.state.spotlight = spot
         # Een nieuwe seq betekent een klik op het paneel: dezelfde video opnieuw laden (hervat waar
         # hij was), behalve als die klik over de tekstlaag, springen of de videomap ging.
         if differs or (changed_seq and not bijzaak):
-            _log.info("opdracht #%d: %s", seq, f"speellijst {playlist}" if playlist else f"video {video}")
+            _log.info("opdracht #%d: %s", seq, f"spotlight {spot}" if spot else
+                      f"speellijst {playlist}" if playlist else f"video {video}")
             self._apply_state(restart=True)
         self.state.save()
 
@@ -564,7 +588,11 @@ class KioskWindow(QMainWindow):
             return                          # speler staat stil; bij opnieuw starten wordt dit toegepast
         st = self.state
         self._last_error = ""
+        self._spot_fout = ""
         self.tekstlaag.set_actief(False)
+        self.spotlight.stop()               # tempo en geluid weer gewoon, wat er hierna ook speelt
+        if st.spotlight and self._speel_spotlight(st.spotlight):
+            return
         if st.playlist:
             self._apply_playlist(restart, willekeurig)
             return
@@ -581,6 +609,25 @@ class KioskWindow(QMainWindow):
             self._fail(f"Video niet gevonden: {st.video}", f"Video niet gevonden in de videomap:\n{st.video}")
             return
         self._speel_map(st.video, start=self.state.positions.get(st.video, 0.0))
+
+    def _speel_spotlight(self, naam: str) -> bool:
+        """De spotlight met deze naam starten. Staat hij niet op deze laptop (of laadt de trailer niet),
+        dan False: de speler gaat dan gewoon door met de film of speellijst en meldt het op het paneel."""
+        self.spot_films = vind_films()
+        film = next((f for f in self.spot_films if f.naam == naam), None)
+        if film is None:
+            self._spot_fout = f"Spotlight niet gevonden op deze laptop: {naam}"
+            _log.warning(self._spot_fout)
+            return False
+        self._save_positions()
+        self._list_files, self._list_index, self._map_rel = [], -1, []
+        if not self.spotlight.start(film):
+            self._spot_fout = f"Spotlight {naam}: trailer afspelen mislukt"
+            return False
+        self._current_video_abs = SPOT_PREFIX + naam
+        self.stack.setCurrentIndex(PAGE_VIDEO)
+        self._tekstlaag_maat()
+        return True
 
     def _speel_map(self, rel: str, *, start: float) -> None:
         """De hele videomap achter elkaar spelen, beginnend bij `rel`: na een film de volgende in dezelfde
@@ -715,20 +762,25 @@ class KioskWindow(QMainWindow):
 
     def status_snapshot(self) -> dict:
         playing = self.stack.currentIndex() == PAGE_VIDEO and bool(self._current_video_abs)
-        in_list = playing and bool(self.state.playlist)
-        error = self._last_error
+        spot = playing and self._current_video_abs.startswith(SPOT_PREFIX)
+        in_list = playing and bool(self.state.playlist) and not spot
+        error = self._last_error or self._spot_fout
         if self._settings_open and not error:
             error = "speler staat stil: instellingenvenster open op de laptop"
+        spot_status = self.spotlight.status()
+        spot_status["films"] = [{"naam": f.naam, "titel": f.titel} for f in self.spot_films]
         return {
             "id": self.cfg.player_id,
-            "video": self._video_label() if playing else None,
+            "video": self._video_label() if playing and not spot else None,
+            "spotlight": spot_status,
             "playlist": self.state.playlist if in_list else None,
             "playlist_index": self._list_index + 1 if in_list else 0,
             "playlist_count": len(self._list_files) if in_list else 0,
             "playlists": list(self.playlist_info),
             "overlay": self.tekstlaag.status(),
-            "position": round(self._pos, 1) if playing else 0,
-            "duration": round(self._dur, 1) if playing else 0,
+            # bij een spotlight: hoever de ronde is (de trailer zelf springt heen en weer)
+            "position": spot_status["positie"] if spot else round(self._pos, 1) if playing else 0,
+            "duration": spot_status["duur"] if spot else round(self._dur, 1) if playing else 0,
             "paused": self._paused if playing else False,
             "videos": list(self.videos),
             "videos_dir": str(self.cfg.videos_dir),

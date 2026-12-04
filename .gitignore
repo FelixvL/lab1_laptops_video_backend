@@ -43,3 +43,5 @@ mpv-*.dll
 programma-cache.json
 # geimporteerde speellijsten (per laptop)
 playlists/
+# spotlights: poster en trailer per film (per laptop, zie CLAUDE.md)
+spotlight/

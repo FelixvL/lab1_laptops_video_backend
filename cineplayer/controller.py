@@ -6,6 +6,7 @@ CinePlayer — PlayerController: alles rond libmpv, zonder widgets.
 - `play_list(paths, index)` speelt een speellijst achter elkaar en begint dan opnieuw
   (mpv's eigen playlist met loop-playlist); `step(±1)` gaat naar de vorige/volgende film
 - 500 ms-poll → `position_changed(pos, dur, paused)` voor de statusmelding aan het paneel
+- `set_speed`, `set_volume`, `duur`: tempo en geluid voor de spotlight (spotlight_laag.py)
 - `set_overlay(QImage)` legt een beeldlaag (BGRA, premultiplied) over het beeld via
   mpv's overlay-add; None haalt hem weg. Na een nieuwe `play()` wordt hij opnieuw gezet.
 - geen OSD, geen OSC, geen toetsbindingen: puur beeld en geluid
@@ -206,6 +207,28 @@ class PlayerController(QObject):
                              image.width(), image.height(), image.bytesPerLine())
         except Exception as e:  # noqa: BLE001
             _log.warning("overlay-add: %s", e)
+
+    # ── tempo en geluid (voor de spotlight) ─────────────────────────────
+    def set_speed(self, tempo: float) -> None:
+        """Afspeeltempo: 1 = gewoon, 0.5 = half zo snel."""
+        try:
+            self.mpv["speed"] = max(0.1, min(4.0, float(tempo)))
+        except Exception as e:  # noqa: BLE001
+            _log.warning("tempo %s: %s", tempo, e)
+
+    def set_volume(self, procent: float) -> None:
+        """Geluidssterkte van mpv, 0..100 (100 = zoals het bestand is)."""
+        try:
+            self.mpv["volume"] = max(0.0, min(100.0, float(procent)))
+        except Exception as e:  # noqa: BLE001
+            _log.warning("volume %s: %s", procent, e)
+
+    def duur(self) -> float:
+        """Lengte van het geladen bestand in seconden; 0 zolang die nog niet bekend is."""
+        try:
+            return float(self.mpv.duration or 0.0)
+        except Exception:  # noqa: BLE001
+            return self.duration
 
     def set_paused(self, paused: bool) -> None:
         if self.path:

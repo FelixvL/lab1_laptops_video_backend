@@ -188,6 +188,7 @@ def update_settings(path: Path, **changes: Any) -> bool:
 class State:
     video: str | None = None       # relatief pad binnen de videomap (één film in herhaling)
     playlist: str | None = None    # naam van de speellijst die speelt (dan is `video` leeg)
+    spotlight: str | None = None   # naam van de spotlight die speelt (gaat voor op video en speellijst)
     playlist_pos: dict[str, dict[str, float]] = field(default_factory=dict)   # per speellijst: {index, pos}
     skip_n: int = -1               # laatst toegepaste vorige/volgende-opdracht binnen een speellijst
     seq: int = -1                  # laatst toegepaste opdrachtvolgnummer (-1 = nog geen)
@@ -205,6 +206,8 @@ class State:
         st.video = str(v) if isinstance(v, str) and v else None
         v = d.get("playlist")
         st.playlist = str(v) if isinstance(v, str) and v else None
+        v = d.get("spotlight")
+        st.spotlight = str(v) if isinstance(v, str) and v else None
         pp = d.get("playlist_pos")
         if isinstance(pp, dict):
             for k, v in pp.items():

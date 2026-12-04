@@ -139,3 +139,68 @@ def test_scherm_instelling_wordt_bewaard(venster, tmp_path: Path) -> None:
     assert '"scherm": "2"' in venster.cfg.settings_path.read_text(encoding="utf-8")
     venster.set_scherm("")
     assert venster.cfg.scherm == ""
+
+
+# ── spotlight ───────────────────────────────────────────────────────────
+def maak_spotlight(tmp_path: Path, monkeypatch, venster) -> Path:
+    """Een spotlight 'proef' in een tijdelijke map (geen poster nodig, wel een trailerbestand)."""
+    import json
+    from cineplayer import main_window, spotlight
+    root = tmp_path / "spotlight"
+    (root / "proef").mkdir(parents=True)
+    (root / "proef" / "film.json").write_text(json.dumps({
+        "titel": "Proeffilm", "regie": "Een Regisseur", "cast": ["Speler Een", "Speler Twee"],
+        "trailer": {"bestand": "trailer.mp4", "stukken": [[10, 20], [40, 50]]}}), encoding="utf-8")
+    (root / "proef" / "trailer.mp4").write_bytes(b"x")
+    monkeypatch.setattr(main_window, "vind_films", lambda: spotlight.vind_films(root))
+    venster.spotlight.url = ""                     # geen netwerk in de test
+    return root / "proef" / "trailer.mp4"
+
+
+def test_spotlight_speelt_de_trailer_en_stopt_weer(venster, tmp_path: Path, monkeypatch) -> None:
+    trailer = maak_spotlight(tmp_path, monkeypatch, venster)
+    venster._after_show()
+    st = venster.status_snapshot()
+    assert st["spotlight"]["films"] == [{"naam": "proef", "titel": "Proeffilm"}]    # het paneel weet wat er op de laptop staat
+    assert st["spotlight"]["actief"] is None
+    venster.apply_command({"seq": 3, "video": "a1.mp4", "spotlight": "proef"})
+    mpv = venster.ctrl.mpv
+    assert ("play", str(trailer)) in mpv.cmds
+    st = venster.status_snapshot()
+    assert st["spotlight"]["actief"] == "proef" and st["spotlight"]["titel"] == "Proeffilm"
+    assert st["spotlight"]["films"] == [{"naam": "proef", "titel": "Proeffilm"}]
+    assert st["video"] is None and st["error"] == ""
+    assert not venster.tekstlaag._actief            # de gewone tekstlaag staat uit zolang de spotlight speelt
+    # de trailer is geladen: het draaiboek begint, eerst het logo (trailer vertraagd en zonder geluid)
+    mpv.duration = 120.0
+    venster.spotlight._tick()
+    assert venster.status_snapshot()["spotlight"]["scene"] == "opening"
+    assert mpv.props["speed"] == 0.5 and mpv.props["volume"] == 0
+    assert venster.ctrl._overlay is not None        # er ligt een beeldlaag over de trailer
+    # Volgende op het paneel: de volgende scène
+    venster.apply_command({"seq": 4, "video": "a1.mp4", "spotlight": "proef", "skip": {"n": 1, "delta": 1}})
+    venster.spotlight._tick()
+    assert venster.status_snapshot()["spotlight"]["scene"] == "titel"
+    # een film kiezen op het paneel stopt de spotlight: tempo en geluid weer gewoon, de map speelt door
+    venster.apply_command({"seq": 5, "video": "a2.mp4", "spotlight": None, "skip": {"n": 1, "delta": 1}})
+    st = venster.status_snapshot()
+    assert st["spotlight"]["actief"] is None and st["video"] == "a2.mp4"
+    assert mpv.props["speed"] == 1.0 and mpv.props["volume"] == 100
+    assert geladen(venster)[0] == "a2.mp4"
+
+
+def test_spotlight_die_niet_op_de_laptop_staat_laat_de_film_doorspelen(venster, tmp_path: Path, monkeypatch) -> None:
+    maak_spotlight(tmp_path, monkeypatch, venster)
+    venster._after_show()
+    venster.apply_command({"seq": 3, "video": "a1.mp4", "spotlight": "bestaatniet"})
+    st = venster.status_snapshot()
+    assert st["spotlight"]["actief"] is None and st["video"] == "a1.mp4"
+    assert "bestaatniet" in st["error"]
+
+
+def test_spotlight_gaat_verder_na_een_herstart(venster, tmp_path: Path, monkeypatch) -> None:
+    trailer = maak_spotlight(tmp_path, monkeypatch, venster)
+    venster.state.spotlight = "proef"               # zo stond het in state.json
+    venster._after_show()
+    assert ("play", str(trailer)) in venster.ctrl.mpv.cmds
+    assert venster.status_snapshot()["spotlight"]["actief"] == "proef"
