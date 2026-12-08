@@ -163,7 +163,7 @@ def test_eigen_tekst_in_plaats_van_het_programma(app) -> None:
     assert ctrl.laag is not None and max_alfa(ctrl.laag) == 255
     assert ctrl.laag != met_programma                 # iets anders dan het programma
     st = t.status()
-    assert st["eigen_tekst"] == "Vanavond besloten feest" and st["klaar"] and st["rects"] == {}
+    assert st["eigen_tekst"] == "Vanavond besloten feest" and st["klaar"] and set(st["rects"]) == {"eigen"}
     t.configure({"aan": True, "eigen_tekst": ""})      # leeg: weer het programma
     assert ctrl.laag == met_programma
 
@@ -184,3 +184,20 @@ def test_eigen_tekst_volgt_de_stand(app) -> None:
     assert ctrl.laag is None                           # af en toe: eerst het schone stuk
     na(klok, t, ritme.VERBORGEN_S + ritme.FADE_S + 1)
     assert ctrl.laag is not None and max_alfa(ctrl.laag) == 255
+
+
+def test_opmaak_van_de_eigen_tekst(app) -> None:
+    ctrl, t, _ = maak({"aan": True, "eigen_tekst": "Vanavond\nbesloten feest"})
+    kaal = ctrl.laag.copy()
+    st = t.status()
+    assert st["eigen_schaal"] == 100 and st["eigen_opmaak"]["kleur"] == "#ffffff"       # de speler meldt de opmaak terug
+    t.configure({"aan": True, "eigen_tekst": "Vanavond\nbesloten feest",
+                 "eigen_opmaak": {"s": 60, "y": 50, "kleur": "#f0b454", "regels": [{"s": 150}]}})
+    assert ctrl.laag != kaal                           # andere opmaak: opnieuw getekend
+    st = t.status()
+    assert st["eigen_opmaak"] == {"s": 60, "x": 0, "y": 50, "lijn": "midden", "kleur": "#f0b454", "letter": "dik",
+                                  "regels": [{"s": 150, "kleur": None, "letter": None}]}
+    t.configure({"aan": True, "eigen_tekst": "Vanavond\nbesloten feest", "eigen_opmaak": {"s": 400}})
+    assert t.status()["eigen_schaal"] < 100            # past zo groot niet: kleiner getekend, en dat staat in de status
+    t.configure({"aan": True, "eigen_tekst": ""})
+    assert "eigen_schaal" not in t.status()            # bij het programma is er niets te melden

@@ -18,6 +18,8 @@ Opdrachten geven (geen login nodig, alleen lokaal):
   curl -X POST "http://127.0.0.1:8765/api.php?action=command" -d '{"cmd":"overlay","stand":"af_en_toe"}'   (uit | aan | af_en_toe)
   curl -X POST "http://127.0.0.1:8765/api.php?action=command" -d '{"cmd":"overlay","tekst_s":20,"schoon_s":90}'   (seconden bij af en toe)
   curl -X POST "http://127.0.0.1:8765/api.php?action=command" -d '{"cmd":"overlay","eigen_tekst":"Vanavond\nbesloten feest"}'   (leeg = programma)
+  curl -X POST "http://127.0.0.1:8765/api.php?action=command" -d '{"cmd":"overlay","eigen_opmaak":{"s":70,"x":-50,"y":50,"lijn":"links","kleur":"#f0b454","regels":[{"s":150},{"letter":"dun"}]}}'
+      (opmaak van de eigen tekst: grootte, plek, kleur, per regel; alleen de velden die je meestuurt veranderen)
   curl -X POST "http://127.0.0.1:8765/api.php?action=command" -d '{"cmd":"uitlijnen","element":"titel","dy":-0.5}'
   curl -X POST "http://127.0.0.1:8765/api.php?action=command" -d '{"cmd":"spotlight","naam":"behemoth"}'   (naam leeg = stoppen; next/prev = scène)
   curl        "http://127.0.0.1:8765/api.php?action=players"
@@ -48,7 +50,9 @@ DEFAULT_COMMAND: dict = {"seq": 0, "video": None, "playlist": None, "spotlight":
                                      "modus": "highlight", "geschiedenis": 30,
                                      "uitlijning": {"geheel": {"x": 0, "y": 7, "s": 95}, "titel": {"x": 0, "y": 3, "s": 60},
                                                     "lijst": {"x": 1, "y": 0, "s": 55}},
-                                     "eigen_tekst": ""}}
+                                     "eigen_tekst": "",
+                                     "eigen_opmaak": {"s": 100, "x": 0, "y": 0, "lijn": "midden", "kleur": "#ffffff",
+                                                      "letter": "dik", "regels": []}}}
 _lock = threading.Lock()
 
 
@@ -201,6 +205,9 @@ class Handler(BaseHTTPRequestHandler):
                             ov.setdefault("ritme", {"tekst": 30, "schoon": 30})[sleutel] = max(3, min(3600, int(round(float(body[veld])))))
                     if isinstance(body.get("eigen_tekst"), str):        # eigen tekst in plaats van het programma
                         ov["eigen_tekst"] = eigen_tekst_van(body["eigen_tekst"])
+                    if isinstance(body.get("eigen_opmaak"), dict):      # opmaak van de eigen tekst: meegestuurde velden vervangen
+                        from cineplayer.config import eigen_opmaak_van
+                        ov["eigen_opmaak"] = eigen_opmaak_van({**ov.get("eigen_opmaak", {}), **body["eigen_opmaak"]})
                 elif c == "uitlijnen" and body.get("element") in ("geheel", "titel", "lijst"):
                     u = _command["overlay"]["uitlijning"][body["element"]]
                     if body.get("reset"):

@@ -65,6 +65,22 @@ def test_eigen_tekst() -> None:
     assert State(overlay={"aan": True, "eigen_tekst": "Hoi"}).overlay["eigen_tekst"] == "Hoi"   # bewaard in state.json
 
 
+def test_eigen_opmaak() -> None:
+    standaard = {"s": 100, "x": 0, "y": 0, "lijn": "midden", "kleur": "#ffffff", "letter": "dik", "regels": []}
+    assert parse_overlay(None)["eigen_opmaak"] == standaard                      # paneel zonder dit veld: zoals het was
+    assert parse_overlay({"eigen_opmaak": "onzin"})["eigen_opmaak"] == standaard
+    o = parse_overlay({"eigen_opmaak": {"s": 70, "x": -50, "y": 37.5, "lijn": "links", "kleur": "#F0B454", "letter": "dun",
+                                        "regels": [{"s": 150}, {"kleur": "#ff0000", "letter": "gewoon"}, {}]}})["eigen_opmaak"]
+    assert o == {"s": 70, "x": -50, "y": 37.5, "lijn": "links", "kleur": "#f0b454", "letter": "dun",
+                 "regels": [{"s": 150, "kleur": None, "letter": None}, {"s": 100, "kleur": "#ff0000", "letter": "gewoon"}]}
+    # ongeldig = standaard, te groot of te klein = de grens; nooit een fout (het paneel weigert het al)
+    o = parse_overlay({"eigen_opmaak": {"s": 9999, "x": -999, "y": "veel", "lijn": "schuin", "kleur": "rood", "letter": "krullen",
+                                        "regels": [{"s": 1, "kleur": "#12", "letter": 7}] + [{"s": 50}] * 20}})["eigen_opmaak"]
+    assert (o["s"], o["x"], o["y"], o["lijn"], o["kleur"], o["letter"]) == (400, -50, 0, "midden", "#ffffff", "dik")
+    assert o["regels"][0] == {"s": 30, "kleur": None, "letter": None} and len(o["regels"]) == 8
+    assert State(overlay={"eigen_opmaak": {"s": 60}}).overlay["eigen_opmaak"]["s"] == 60       # bewaard in state.json
+
+
 class _Handler(BaseHTTPRequestHandler):
     received: list[dict] = []
 

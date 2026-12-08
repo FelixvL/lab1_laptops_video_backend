@@ -25,8 +25,10 @@ op 13 november 2026.
 `render_overlay(lijst, w, h)` geeft een QImage (ARGB32 premultiplied, dus BGRA in
 geheugen) die één op één als mpv-overlay over het beeld kan.
 
-`render_tekst(tekst, w, h)` tekent in plaats van het programma een eigen tekst van het paneel:
+`render_tekst(tekst, w, h, opmaak)` tekent in plaats van het programma een eigen tekst van het paneel:
 groot in het midden, in dezelfde letter en met dezelfde schaduw (wens van de eigenaar, 4 december).
+Met `opmaak` (8 december) kiest het paneel de grootte, de plek op het scherm, de kleur, en per regel
+een eigen grootte, kleur en letter; zie `eigen_opmaak_van` in config.py.
 """
 
 from __future__ import annotations
@@ -40,7 +42,7 @@ from PyQt6.QtCore import QPointF, QRectF, Qt
 from PyQt6.QtGui import QColor, QFont, QFontDatabase, QFontMetricsF, QImage, QPainter, QPixmap, QTransform
 from PyQt6.QtWidgets import QGraphicsBlurEffect, QGraphicsPixmapItem, QGraphicsScene
 
-from .config import DEFAULT_UITLIJNING, uitlijning_van  # noqa: F401 — ook voor oude importeurs
+from .config import DEFAULT_UITLIJNING, eigen_opmaak_van, uitlijning_van  # noqa: F401 — ook voor oude importeurs
 from .programma import Lijst
 
 _log = logging.getLogger("cineplayer.overlay")
@@ -66,6 +68,33 @@ def font_family() -> str:
         _log.warning("Bebas Neue niet gevonden in %s; Impact als vervanger", FONTS_DIR)
         _family = "Impact"
     return _family
+
+
+_dun_geladen = False
+
+
+def _eigen_font(letter: str, px: float) -> QFont:
+    """De letter van een regel eigen tekst: 'dik' = Bebas Neue Bold (zoals het programma), 'dun' = Bebas Neue
+    Light, 'gewoon' = een gewone schreefloze letter van de computer zelf (Segoe UI op Windows). Bebas Neue
+    heeft alleen hoofdletters; 'gewoon' is er voor tekst met kleine letters."""
+    global _dun_geladen
+    if letter == "gewoon":
+        f = QFont()
+        f.setFamilies(["Segoe UI", "Helvetica Neue", "Arial"])
+        f.setPixelSize(max(1, round(px)))
+        f.setWeight(QFont.Weight.Bold)
+        return f
+    f = _font(px)
+    if letter == "dun" and f.family() != "Impact":
+        if not _dun_geladen:             # pas laden als iemand hem kiest
+            _dun_geladen = True
+            licht = FONTS_DIR / "BebasNeue-Light.ttf"
+            if not licht.is_file() or QFontDatabase.addApplicationFont(str(licht)) < 0:
+                _log.warning("Bebas Neue Light niet gevonden in %s; de dunne letter wordt dik", FONTS_DIR)
+        if "Light" in QFontDatabase.styles(f.family()):
+            f.setWeight(QFont.Weight.Light)
+            f.setStyleName("Light")
+    return f
 
 
 @dataclass
@@ -151,6 +180,31 @@ def _draw_shadow(canvas: QImage, teksten: list[_Tekst], em: float, clip: QRectF 
     p.end()
 
 
+def _draw_shadow_strook(canvas: QImage, t: _Tekst, em: float) -> None:
+    """Dezelfde schaduw als _draw_shadow, voor één regel, en alleen in de strook rond die regel. De eigen tekst
+    kan per regel een andere maat hebben; een heel beeld vervagen per regel duurt op een trage laptop te lang."""
+    fm = QFontMetricsF(t.font)
+    rand = 0.07 * em + 2.5 * 0.20 * em + 2
+    vak = QRectF(t.x - rand, t.baseline - fm.ascent() - rand,
+                 fm.horizontalAdvance(t.text) + 2 * rand, fm.ascent() + fm.descent() + 2 * rand)
+    vak = vak.intersected(QRectF(canvas.rect())).toAlignedRect()
+    if vak.isEmpty():
+        return
+    mask = QImage(vak.size(), QImage.Format.Format_ARGB32_Premultiplied)
+    mask.fill(Qt.GlobalColor.transparent)
+    p = QPainter(mask)
+    p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+    p.setPen(QColor(0, 0, 0))
+    p.setFont(t.font)
+    p.drawText(QPointF(t.x + 0.07 * em - vak.x(), t.baseline - vak.y()), t.text)
+    p.end()
+    p = QPainter(canvas)
+    for radius, alpha in ((0.20 * em, 0.40), (0.11 * em, 0.68)):
+        p.setOpacity(alpha)
+        p.drawImage(vak.topLeft(), _blurred(mask, radius))
+    p.end()
+
+
 def met_dekking(laag: QImage, dekking: float) -> QImage:
     """Dezelfde laag, maar doorzichtiger: dekking 1 = ongewijzigd, 0 = onzichtbaar. Voor het faden:
     mpv kan een overlay zelf niet doorzichtig maken, dus de speler zet telkens een nieuwe versie neer."""
@@ -170,6 +224,7 @@ def met_dekking(laag: QImage, dekking: float) -> QImage:
 class Rendered:
     image: QImage
     rects: dict[str, dict[str, float]]      # per element {x, y, w, h} als fractie van het beeld
+    schaal: float = 1.0                     # eigen tekst: 1 = op de gevraagde grootte, kleiner = verkleind om te passen
 
 
 def render_overlay(lijst: Lijst | None, w: int, h: int, *, dim: float = 0.0,
@@ -322,38 +377,63 @@ def _frac(tr: QTransform, r: QRectF, w: int, h: int) -> dict[str, float]:
     return {"x": round(m.x() / w, 4), "y": round(m.y() / h, 4), "w": round(m.width() / w, 4), "h": round(m.height() / h, 4)}
 
 
-def render_tekst(tekst: str, w: int, h: int) -> Rendered:
-    """Eigen tekst in plaats van het programma: in hoofdletters, elke regel gecentreerd en het geheel precies
-    in het midden van het beeld, in Bebas Neue met dezelfde schaduw als de titel. Begint op de maat van de
-    titel en wordt kleiner tot alles past (binnen 6 % links en rechts, 5 % boven en onder); een te lange
-    regel wordt op woorden afgebroken. De uitlijning van het programma telt hier niet: "groot in het midden"
-    was de keuze van de eigenaar, en 'geheel' staat standaard 7 % omlaag. Er zijn dus ook geen vakken."""
+def render_tekst(tekst: str, w: int, h: int, opmaak: dict[str, Any] | None = None) -> Rendered:
+    """Eigen tekst in plaats van het programma, in Bebas Neue met dezelfde schaduw als de titel. Zonder opmaak:
+    in hoofdletters, wit, elke regel gecentreerd en het geheel precies in het midden, op de maat van de titel.
+
+    `opmaak` (zie eigen_opmaak_van) stelt dat bij: de grootte (`s`, procent), de plek (`x`, `y`: -50 = tegen
+    de linker-/bovenrand, 0 = midden, 50 = tegen de rechter-/onderrand), de regels links, in het midden of
+    rechts (`lijn`), de kleur en de letter, en per regel een eigen grootte, kleur en letter. De plek is een
+    deel van de vrije ruimte, geen afstand: zo kan de tekst nooit van het scherm af.
+
+    De tekst blijft altijd binnen 6 % links en rechts en 5 % boven en onder: past hij niet op de gevraagde
+    grootte, dan wordt alles in dezelfde verhouding kleiner (`schaal` < 1 in het antwoord, zodat het paneel het
+    kan melden); een te lange regel wordt op woorden afgebroken. De uitlijning van het programma telt hier
+    niet: 'geheel' staat standaard 7 % omlaag. Er is één vak, `eigen`: het blok tekst, zodat je het op het
+    paneel in de miniatuur kunt aantikken (kaart Uitlijnen) om het te verplaatsen of te vergroten."""
+    o = eigen_opmaak_van(opmaak)
     img = QImage(max(1, w), max(1, h), QImage.Format.Format_ARGB32_Premultiplied)
     img.fill(Qt.GlobalColor.transparent)
     vw, vh = w / 100.0, h / 100.0
     basis = min(max(2 * REM, 6 * vw), 5.5 * REM)
     x0, x1, y0, y1 = 6 * vw, w - 6 * vw, 5 * vh, h - 5 * vh
     breedte, hoogte = x1 - x0, y1 - y0
-    alineas = [a.upper() for a in tekst.split("\n")]
+    maat = basis * 1.61 * o["s"] / 100               # de maat van de titel, maal de gekozen grootte
+    alineas = tekst.split("\n")
+    stijlen = []                                     # per regel van de tekst: (grootte ×, kleur, letter)
+    for i in range(len(alineas)):
+        r = o["regels"][i] if i < len(o["regels"]) else {}
+        stijlen.append((float(r.get("s") or 100) / 100, QColor(r.get("kleur") or o["kleur"]),
+                        r.get("letter") or o["letter"]))
     fit = 1.0
     while True:
-        px = basis * 1.61 * fit                      # de maat van de titel, zo nodig kleiner
-        f = _font(px)
-        fm = QFontMetricsF(f)
-        regels: list[str] = []
-        for a in alineas:
-            regels.extend(_wrap(a, fm, breedte) if a.strip() else [""])
-        regel_h = px * 1.1
-        past = len(regels) * regel_h <= hoogte and all(fm.horizontalAdvance(r) <= breedte for r in regels)
-        if past or fit <= 0.15:
+        rijen: list[tuple[str, QFont, QFontMetricsF, float, QColor]] = []     # tekst, letter, maten, regelhoogte, kleur
+        for a, (rs, kleur, letter) in zip(alineas, stijlen):
+            if not a.strip():                        # een lege regel is een witregel op de gewone maat
+                rijen.append(("", QFont(), QFontMetricsF(QFont()), maat * fit * 1.1, kleur))
+                continue
+            px = maat * fit * rs
+            f = _eigen_font(letter, px)
+            fm = QFontMetricsF(f)
+            for regel in _wrap(a if letter == "gewoon" else a.upper(), fm, breedte):
+                rijen.append((regel, f, fm, f.pixelSize() * 1.1, kleur))
+        blok_h = sum(r[3] for r in rijen)
+        blok_w = max((r[2].horizontalAdvance(r[0]) for r in rijen if r[0]), default=0.0)
+        if (blok_h <= hoogte and blok_w <= breedte) or fit <= 0.15:
             break
         fit = round(fit - 0.03, 2)
-    top = y0 + (hoogte - len(regels) * regel_h) / 2
-    white = QColor(255, 255, 255)
-    teksten = [_Tekst((w - fm.horizontalAdvance(r)) / 2, _baseline(top + i * regel_h, regel_h, fm), r, f, white, True)
-               for i, r in enumerate(regels) if r]
+    links = x0 + (breedte - blok_w) * (0.5 + o["x"] / 100)
+    top = y0 + (hoogte - blok_h) * (0.5 + o["y"] / 100)
+    teksten: list[_Tekst] = []
+    for regel, f, fm, regel_h, kleur in rijen:
+        if regel:
+            rest = blok_w - fm.horizontalAdvance(regel)
+            x = links + {"links": 0.0, "rechts": rest}.get(o["lijn"], rest / 2)
+            teksten.append(_Tekst(x, _baseline(top, regel_h, fm), regel, f, kleur, True))
+        top += regel_h
 
-    _draw_shadow(img, teksten, px)
+    for t in teksten:
+        _draw_shadow_strook(img, t, t.font.pixelSize())
     p = QPainter(img)
     p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -362,4 +442,5 @@ def render_tekst(tekst: str, w: int, h: int) -> Rendered:
         p.setPen(t.color)
         p.drawText(QPointF(t.x, t.baseline), t.text)
     p.end()
-    return Rendered(img, {})
+    vak = QRectF(links, y0 + (hoogte - blok_h) * (0.5 + o["y"] / 100), blok_w, blok_h)
+    return Rendered(img, {"eigen": _frac(QTransform(), vak, max(1, w), max(1, h))} if teksten else {}, schaal=fit)

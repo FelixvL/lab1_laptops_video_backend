@@ -17,7 +17,10 @@ telkens iets dekkender of doorzichtiger (overlay.met_dekking).
 
 Eigen tekst: staat er op het paneel een eigen tekst, dan toont de laag die (groot, in het midden)
 in plaats van het programma, met dezelfde stand (aan / af en toe / uit). Leeg = weer het programma.
-De eigen tekst staat altijd precies in het midden; de uitlijning geldt alleen voor het programma.
+De uitlijning geldt alleen voor het programma; de eigen tekst heeft zijn eigen opmaak (`eigen_opmaak`:
+grootte, plek, kleur, en per regel anders). Zonder opmaak staat hij wit en groot precies in het midden.
+Past hij niet op de gevraagde grootte, dan tekent de speler hem kleiner en meldt dat als `eigen_schaal`.
+Het vak van de eigen tekst gaat als `rects.eigen` mee, zodat het paneel hem in de miniatuur kan aanwijzen.
 
 Voor het uitlijnen op het paneel stuurt de status na elke hertekening een
 miniatuur mee (JPEG, base64) plus de vakken van geheel/titel/lijst, zodat je op
@@ -72,6 +75,7 @@ class Tekstlaag(QObject):
         self.titel = ""
         self.aantal = 0
         self.rects: dict = {}
+        self._eigen_schaal = 1.0                # eigen tekst: 1 = op de gevraagde grootte, lager = verkleind om te passen
         self._preview_b64 = ""
         self._preview_at = 0.0
         self._actief = False
@@ -124,7 +128,7 @@ class Tekstlaag(QObject):
                   f" ({instellingen['ritme']['tekst']} s tekst, {instellingen['ritme']['schoon']} s schoon)"
                   if self.af_en_toe else "",
                   instellingen["modus"], instellingen["geschiedenis"], instellingen["uitlijning"],
-                  f", eigen tekst {self.eigen_tekst!r}" if self.eigen_tekst else "")
+                  f", eigen tekst {self.eigen_tekst!r} met opmaak {instellingen['eigen_opmaak']}" if self.eigen_tekst else "")
         if self.aan:
             if not self._feed_timer.isActive():
                 self._feed_timer.start()
@@ -253,7 +257,8 @@ class Tekstlaag(QObject):
         t = time.perf_counter()
         if self.eigen_tekst:
             # eigen tekst van het paneel in plaats van het programma (ook als dat nog niet binnen is)
-            uit = render_tekst(self.eigen_tekst, self._w, self._h)
+            uit = render_tekst(self.eigen_tekst, self._w, self._h, self.instellingen.get("eigen_opmaak"))
+            self._eigen_schaal = uit.schaal
         elif self.dagen is None:
             # het programma wordt nog opgehaald: er is nog niets te tonen (de film blijft schoon)
             self._laag = None
@@ -307,6 +312,9 @@ class Tekstlaag(QObject):
               "fase_rest": int(round(self._fase_rest)) if ritme_loopt else 0,
               "rects": self.rects if klaar else {},
               "preview_at": int(self._preview_at)}
+        if self.eigen_tekst and klaar:
+            # 100 = op de gevraagde grootte; lager = zoveel procent ervan, omdat hij anders niet op het scherm past
+            st["eigen_schaal"] = int(round(self._eigen_schaal * 100))
         if klaar and self._preview_b64 and time.time() - self._preview_at < PREVIEW_FRESH_S:
             st["preview"] = self._preview_b64
         return st

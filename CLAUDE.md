@@ -2,7 +2,7 @@
 
 Dit bestand reist mee met de repository, zodat een Claude op een andere computer na een clone
 meteen weet wat de bedoeling is, wat er besproken en besloten is, en wat er nog ligt.
-Houd het bij: zie "Dit bestand bijhouden" onderaan. Laatst bijgewerkt: 4 december 2026.
+Houd het bij: zie "Dit bestand bijhouden" onderaan. Laatst bijgewerkt: 8 december 2026.
 
 ## 1. Wat dit is
 
@@ -146,6 +146,16 @@ de lobby-website.
   titel en lijst zijn dan weg. Lange tekst wordt kleiner tot hij past. Hooguit 300 tekens en 8 regels.
   De stand (uit, aan, af en toe) geldt ook voor de eigen tekst; staat de tekstlaag uit, dan zet Tonen
   hem aan. Leeg (of Wissen) = weer het programma.
+  **Opmaak van de eigen tekst** (8 december): onder het tekstvak kies je de **kleur** (wit, het goud van
+  LAB-1 of een eigen kleur), de **letter** (dik, dun, of gewoon met kleine letters), of de regels links,
+  in het midden of rechts onder elkaar staan, en **per regel** een eigen grootte, letter en kleur
+  (bijvoorbeeld de eerste regel groot, de tweede goud, de derde klein en dun). **Verplaatsen en
+  vergroten** doe je in de kaart Uitlijnen: staat er een eigen tekst, dan is die daar het element (met
+  een vak in de miniatuur), en werken de pijltjes, − en + en Standaard voor de eigen tekst; daaronder
+  negen vaste plekken (linksboven tot rechtsonder). Past de tekst niet op de gekozen grootte, dan tekent
+  de laptop hem kleiner en zegt het paneel op hoeveel procent. Naast de opmaak staat een miniatuur van
+  wat de laptop toont. Elke klik gaat direct naar de laptop; ben je nog aan het typen, dan gaat de
+  opmaak mee met Tonen.
 - **Spotlight** (4 december; een demo, zie hoofdstuk 8): één film of één evenement uitgelicht, in een
   lus tot je hem stopt. De laptop speelt de trailer en tekent er live een voorstelling overheen:
   het LAB-1-logo dat volloopt, de titel letter voor letter, stukken trailer met geluid en een balk
@@ -184,7 +194,7 @@ Status (zie `KioskWindow.status_snapshot`):
 | `playlists` | lijst `{name, count, missing}` van de speellijsten op deze laptop |
 | `videos` | alle films in de videomap, relatieve paden met `/` |
 | `position`, `duration`, `paused` | voortgang in seconden |
-| `overlay` | stand van de tekstlaag (`aan`, `af_en_toe`, `modus`, …), plus `programma` (ok/fout/laden), `films`, `titel`, `zichtbaar` (staat er nu tekst op het scherm), `klaar` (laag getekend: `rects` en miniatuur kloppen), `fase` en `fase_rest` (alleen bij 'af en toe': verborgen/in/zichtbaar/uit en de seconden tot de volgende fase), `rects`, `preview_at`, en soms `preview` (JPEG in base64) |
+| `overlay` | stand van de tekstlaag (`aan`, `af_en_toe`, `modus`, …), plus `programma` (ok/fout/laden), `films`, `titel`, `zichtbaar` (staat er nu tekst op het scherm), `klaar` (laag getekend: `rects` en miniatuur kloppen), `fase` en `fase_rest` (alleen bij 'af en toe': verborgen/in/zichtbaar/uit en de seconden tot de volgende fase), `rects` (vakken van `geheel`, `titel`, `lijst`; bij een eigen tekst alleen `eigen`), `preview_at`, en soms `preview` (JPEG in base64). Bij een eigen tekst ook `eigen_schaal`: 100 = op de gevraagde grootte, lager = zoveel procent ervan omdat hij anders niet past |
 | `settings_open` | true als het instellingenvenster open staat |
 | `spotlight` | `{actief, titel, scene, positie, duur, voorstelling, films}`: `actief` is de naam van de spotlight die speelt (of null), `scene` de scène van nu, `positie` en `duur` de plek in de lus (seconden), `voorstelling` de regel met de eerstvolgende voorstelling, `films` de spotlights op deze laptop als `{naam, titel}`. Tijdens een spotlight is `video` null en zijn `position` en `duration` die van de lus |
 | `error` | foutmelding voor het paneel, of leeg |
@@ -204,6 +214,7 @@ Opdracht (zie `KioskWindow.apply_command`):
   "overlay": {
     "aan": true, "af_en_toe": false, "ritme": {"tekst": 30, "schoon": 30}, "modus": "highlight", "geschiedenis": 30,
     "eigen_tekst": "",
+    "eigen_opmaak": {"s": 100, "x": 0, "y": 0, "lijn": "midden", "kleur": "#ffffff", "letter": "dik", "regels": []},
     "uitlijning": {"geheel": {"x": 0, "y": 7, "s": 95}, "titel": {"x": 0, "y": 3, "s": 60}, "lijst": {"x": 1, "y": 0, "s": 55}}
   }
 }
@@ -234,6 +245,20 @@ Opdracht (zie `KioskWindow.apply_command`):
   geweigerd met een foutmelding, nooit ingekort. De speler meldt de tekst terug in `status.overlay`
   (zo ziet het paneel of de laptop hem heeft; een speler van ervoor laat het veld weg en toont
   gewoon het programma).
+- `eigen_opmaak`: hoe de eigen tekst eruitziet. `s` = grootte in procent van de standaardmaat (20..400;
+  100 = de maat van de titel). `x`, `y` = de plek **binnen de vrije ruimte**: -50 = tegen de linker- of
+  bovenrand, 0 = midden, 50 = tegen de rechter- of onderrand (dus geen afstand in procent van het
+  scherm zoals bij `uitlijning`: zo kan de tekst nooit van het scherm af). `lijn` = `links`, `midden`
+  of `rechts` (de regels onder elkaar). `kleur` = `#rrggbb`. `letter` = `dik` (Bebas Neue Bold), `dun`
+  (Bebas Neue Light) of `gewoon` (een letter met kleine letters, van de computer zelf). `regels` = per
+  regel van `eigen_tekst` (zelfde volgorde, lege regels tellen mee) `{s, kleur, letter}`: `s` 30..300
+  in procent van de grootte van het geheel, `kleur` en `letter` null = zoals het geheel. Het paneel
+  stuurt `eigen_opmaak` bij `cmd: overlay`; alleen de meegestuurde velden veranderen. Iets ongeldigs
+  (onbekende kleur, letter of lijn, geen getal, meer dan 8 regels) wordt geweigerd; een getal buiten de
+  grenzen wordt de grens. Wordt de tekst korter of gewist, dan vervalt de opmaak van de regels die er
+  niet meer zijn. De speler meldt de opmaak terug in `status.overlay.eigen_opmaak`; een speler van
+  ervoor laat het veld weg en toont de tekst wit in het midden (het paneel zegt dat dan). Een paneel
+  van ervoor stuurt het veld niet: dan geldt de standaard hierboven.
 
 - `spotlight`: de naam van een map in `spotlight/` op de laptop, of null. Staat er een naam, dan
   speelt de laptop die spotlight en niet `video` of `playlist`; bestaat hij op die laptop niet, dan
@@ -408,12 +433,26 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
   seconden tekst en schoon zijn sinds 2 december instelbaar op het paneel (gevraagd door de eigenaar).
 - **Eigen tekst in plaats van alles** (4 december). De eigenaar wilde "een eigen tekst kunnen
   invullen die getoond wordt" en koos uit drie mogelijkheden (in plaats van alles, in plaats van de
-  lijst met de titel erboven, erbij onderaan) voor "in plaats van alles". De tekst staat altijd precies in het midden en
-  trekt zich niets aan van Uitlijnen: Geheel staat standaard 7 % lager (voor titel plus lijst), en
-  daardoor zakte de eigen tekst eerst te laag en raakte een lange tekst de onderrand. Het paneel
-  zegt dat bij Uitlijnen. Te lang wordt geweigerd, niet ingekort (dezelfde eis als bij de
+  lijst met de titel erboven, erbij onderaan) voor "in plaats van alles". De tekst trekt zich niets
+  aan van de uitlijning van het programma: Geheel staat standaard 7 % lager (voor titel plus lijst), en
+  daardoor zakte de eigen tekst eerst te laag en raakte een lange tekst de onderrand. Zonder opmaak
+  staat hij precies in het midden. Te lang wordt geweigerd, niet ingekort (dezelfde eis als bij de
   lichtkranten: nooit stil afbreken). Tonen zet een uitgeschakelde tekstlaag aan, want een tekst
   invullen en niets zien is verwarrend; 'af en toe' blijft 'af en toe'.
+- **Opmaak van de eigen tekst** (8 december). De eigenaar: "ik wil de eigen tekst wel beter kunnen
+  instellen", en koos alle vier de mogelijkheden: grootte, plek op het scherm, kleur, en per regel
+  anders. Tijdens het bouwen zei hij: "ook een eigen tekst moet je kunnen verplaatsen en vergroten, in
+  dat ene scherm waar je het kunt instellen". Daarom zitten **grootte en plek in de kaart Uitlijnen**
+  (de eigen tekst is daar een element, met dezelfde pijltjes en − +) en niet als losse knoppen bij het
+  tekstvak; die stonden daar eerst en zijn weer weggehaald. Kleur, letter en per regel staan wel bij
+  het tekstvak. Keuzes van Claude, niet apart gevraagd: (1) de plek is een deel van de vrije ruimte en
+  geen afstand, zodat de tekst nooit van het scherm kan en de pijltjes nooit 'dood' zijn; (2) past de
+  tekst niet op de gekozen grootte, dan wordt hij kleiner getekend en meldt het paneel dat (niets
+  afbreken, niets stil doen); (3) 'gewoon, met kleine letters' is een letter van de computer zelf
+  (Segoe UI op Windows), omdat Bebas Neue alleen hoofdletters heeft en er geen extra bestand bij mocht
+  komen; (4) de opmaak per regel hoort bij het regelnummer: een nieuwe tekst erft de opmaak van de
+  vorige, Wissen haalt hem weg, "Opmaak terug naar standaard" zet alles terug; (5) een van de negen
+  vaste plekken zet ook de regels links, in het midden of rechts.
 - **Spotlight is een demo, hard met deze data** (4 december). De eigenaar vroeg: "ga helemaal los met
   1 film ... noem de acteurs, gebruik stukken van de trailer ... ik wil de potentie zien ... impress
   me", daarna "gebruik ook het logo van lab 1", en "doe hetzelfde met 1 voorbeeld evenement"
@@ -445,6 +484,16 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
   premultiplied). De `QImage` moet blijven leven zolang mpv hem gebruikt; `PlayerController`
   houdt hem vast en zet hem opnieuw na elke `play`.
 - De tekstlaag wordt getekend in **fysieke pixels** van het videovenster (let op schermschaal).
+- **Bebas Neue heeft alleen hoofdletters**: de kleine letters in het bestand zijn dezelfde tekens.
+  Tekst met kleine letters vraagt dus een andere letter (`gewoon` bij de eigen tekst). De dunne letter
+  (`BebasNeue-Light.ttf`) wordt pas geladen als iemand hem kiest.
+- **Schaduw van de eigen tekst**: per regel, en alleen in de strook rond die regel
+  (`_draw_shadow_strook`). Elke regel kan een andere maat hebben; per maat een heel beeld vervagen duurt
+  op een trage laptop te lang.
+- **Paneel, opmaak van de eigen tekst**: snel klikken wordt één opdracht (250 ms wachten), en het
+  paneel neemt daarna 1,5 seconde de stand van de server niet over, anders springt een knop even terug
+  door een antwoord dat al onderweg was. Zolang het tekstvak nog niet verstuurd is, wacht de opmaak op
+  Tonen.
 - Een losse film: `loop-file=inf`. Een speellijst: mpv's eigen lijst met `loop-playlist=inf`.
   De lijst wordt gedraaid aangeboden (de film waar hij was eerst), zodat mpv meteen de goede
   laadt; `list_index()` rekent terug naar de echte volgorde.
@@ -526,8 +575,9 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
    Op 3 december kwamen de tabbladen erbij; zet dan ook `lobby-video/beheer.php` (doorverwijzing)
    in `/lab-1/lobby-video/`. Op 4 december kwam het nieuwe bestand `lichtkrant.php` erbij, en de
    eigen tekst en de spotlight (`index.php`, `api.php`, `lib.php`; de opdracht moet dan ook het veld
-   `spotlight` bevatten). Controleer met curl of alles op de hosting staat: de opdracht moet de
-   velden `playlist`, `skip`, `overlay.af_en_toe`, `overlay.ritme`, `overlay.eigen_tekst` en `seek.naar` bevatten, en
+   `spotlight` bevatten). Op 8 december de opmaak van de eigen tekst (weer `index.php`, `api.php`,
+   `lib.php`). Controleer met curl of alles op de hosting staat: de opdracht moet de
+   velden `playlist`, `skip`, `overlay.af_en_toe`, `overlay.ritme`, `overlay.eigen_tekst`, `overlay.eigen_opmaak` en `seek.naar` bevatten, en
    `https://0111.nl/lab-1/lobby-video/beheer.php` moet doorsturen (302) naar het paneel. Speler
    en paneel van verschillende versies werken samen (hoofdstuk 4); alleen 'af en toe' en springen
    naar een tijd doen dan gewoon aan of niets, en een oude speler toont bij een eigen tekst gewoon
@@ -539,7 +589,11 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
 9. **Op de laptops nog te testen** (22 november gebouwd, alleen met nep-mpv getest): doorspelen
    door de map, willekeurige start, scherm kiezen met twee echte schermen, faden bij 'af en toe'
    op een trage laptop, springen naar een tijd. En de eigen tekst (4 december; getekend als
-   afbeelding en met een nep-laptop tegen een kopie van het paneel getest, nog niet in mpv).
+   afbeelding en met een nep-laptop tegen een kopie van het paneel getest, nog niet in mpv), met zijn
+   opmaak (8 december; zelfde manier getest, op een Mac). Op Windows nog niet gezien: de letter
+   `gewoon` (daar Segoe UI, op de Mac Helvetica Neue: de breedte verschilt iets) en of de dunne Bebas
+   Neue daar ook echt dun is (lukt het laden niet, dan blijft hij dik en staat er een waarschuwing in
+   `player.log`).
    En de **spotlight** (4 december): getest met nep-mpv, met een opname waarin dezelfde tekencode
    met ffmpeg over de trailer is gelegd, en het paneel met een nep-laptop. Nog niet in echte mpv op
    Windows: springen onder het zwart, tempo 0,5, geluid in- en uitfaden, en of een trage laptop de

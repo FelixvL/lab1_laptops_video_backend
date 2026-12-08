@@ -45,10 +45,23 @@ DEFAULT_RITME: dict[str, int] = {"tekst": int(ZICHTBAAR_S), "schoon": int(VERBOR
 # Eigen tekst van het paneel: staat die er, dan toont de tekstlaag die in plaats van het programma.
 # Zelfde grenzen als in php/lib.php (het paneel weigert langer; hier alleen als vangnet).
 EIGEN_TEKST_MAX, EIGEN_TEKST_REGELS = 300, 8
+# Opmaak van de eigen tekst (wens van de eigenaar, 8 december: grootte, plek, kleur en per regel anders).
+#   s      grootte in procent van de standaardmaat (de maat van de titel); past het niet, dan wordt alles kleiner
+#   x, y   plek binnen de vrije ruimte: -50 = tegen de linker-/bovenrand, 0 = midden, 50 = tegen de rechter-/onderrand
+#   lijn   de regels onder elkaar links, in het midden of rechts
+#   kleur  #rrggbb      letter  dik (Bebas Neue Bold), dun (Bebas Neue Light) of gewoon (met kleine letters)
+#   regels per regel van de tekst: s (procent van de grootte hierboven), kleur en letter (None = zoals het geheel)
+EIGEN_LETTERS = ("dik", "dun", "gewoon")
+EIGEN_LIJNEN = ("links", "midden", "rechts")
+EIGEN_S = (20, 400)              # grootte van het geheel
+EIGEN_REGEL_S = (30, 300)        # grootte van één regel ten opzichte van het geheel
+DEFAULT_EIGEN_OPMAAK: dict[str, Any] = {"s": 100, "x": 0, "y": 0, "lijn": "midden", "kleur": "#ffffff",
+                                        "letter": "dik", "regels": []}
 DEFAULT_OVERLAY: dict[str, Any] = {"aan": False, "af_en_toe": False, "ritme": dict(DEFAULT_RITME),
                                    "modus": "highlight", "geschiedenis": 30,
                                    "uitlijning": {k: dict(v) for k, v in DEFAULT_UITLIJNING.items()},
-                                   "eigen_tekst": ""}
+                                   "eigen_tekst": "",
+                                   "eigen_opmaak": {**DEFAULT_EIGEN_OPMAAK, "regels": []}}
 
 
 def uitlijning_van(v: Any, basis: dict[str, dict[str, float]] | None = None) -> dict[str, dict[str, float]]:
@@ -93,6 +106,46 @@ def eigen_tekst_van(v: Any) -> str:
     return "\n".join(regels[:EIGEN_TEKST_REGELS])[:EIGEN_TEKST_MAX].strip()
 
 
+def _getal(v: Any, lo: float, hi: float, std: float) -> float:
+    """Een getal tussen lo en hi; ontbrekend of ongeldig = std. Hele getallen blijven heel."""
+    try:
+        if v is None or isinstance(v, bool):
+            return std
+        g = max(lo, min(hi, round(float(v), 1)))
+    except (TypeError, ValueError):
+        return std
+    return int(g) if g == int(g) else g
+
+
+def _kleur(v: Any) -> str | None:
+    """Een kleur als #rrggbb (kleine letters), of None als het er geen is."""
+    return v.lower() if isinstance(v, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", v) else None
+
+
+def eigen_opmaak_van(v: Any) -> dict[str, Any]:
+    """Opmaak van de eigen tekst netjes maken zoals clean_eigen_opmaak() in php/lib.php: onbekend of ongeldig =
+    standaard, dus een paneel van ervoor (zonder dit veld) geeft de tekst zoals hij was: wit, groot, in het midden."""
+    d = v if isinstance(v, dict) else {}
+    uit: dict[str, Any] = {
+        "s": _getal(d.get("s"), *EIGEN_S, 100),
+        "x": _getal(d.get("x"), -50, 50, 0),
+        "y": _getal(d.get("y"), -50, 50, 0),
+        "lijn": d.get("lijn") if d.get("lijn") in EIGEN_LIJNEN else "midden",
+        "kleur": _kleur(d.get("kleur")) or "#ffffff",
+        "letter": d.get("letter") if d.get("letter") in EIGEN_LETTERS else "dik",
+        "regels": [],
+    }
+    regels = d.get("regels")
+    for r in (regels if isinstance(regels, list) else [])[:EIGEN_TEKST_REGELS]:
+        r = r if isinstance(r, dict) else {}
+        uit["regels"].append({"s": _getal(r.get("s"), *EIGEN_REGEL_S, 100),
+                              "kleur": _kleur(r.get("kleur")),
+                              "letter": r.get("letter") if r.get("letter") in EIGEN_LETTERS else None})
+    while uit["regels"] and uit["regels"][-1] == {"s": 100, "kleur": None, "letter": None}:
+        uit["regels"].pop()              # regels zonder eigen opmaak aan het eind hoeven er niet in
+    return uit
+
+
 def parse_overlay(v: Any, basis_uitlijning: dict[str, dict[str, float]] | None = None) -> dict[str, Any]:
     """Tekstlaag-instellingen uit command.json/state.json netjes maken (onbekend = standaard)."""
     d = v if isinstance(v, dict) else {}
@@ -108,7 +161,8 @@ def parse_overlay(v: Any, basis_uitlijning: dict[str, dict[str, float]] | None =
             "modus": modus if modus in MODI else "highlight",
             "geschiedenis": geschiedenis,
             "uitlijning": uitlijning_van(d.get("uitlijning"), basis_uitlijning),
-            "eigen_tekst": eigen_tekst_van(d.get("eigen_tekst"))}
+            "eigen_tekst": eigen_tekst_van(d.get("eigen_tekst")),
+            "eigen_opmaak": eigen_opmaak_van(d.get("eigen_opmaak"))}
 
 
 def _read_json(path: Path) -> dict[str, Any]:
