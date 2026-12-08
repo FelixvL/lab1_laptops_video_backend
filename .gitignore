@@ -43,6 +43,8 @@ mpv-*.dll
 programma-cache.json
 # geimporteerde speellijsten (per laptop)
 playlists/
+# hulpprogramma's die de speler zelf ophaalt (yt-dlp voor YouTube, zie cineplayer/youtube.py)
+hulp/
 # spotlights: de mappen zelf (film.json, poster, trailer, foto's) zitten in git, zodat een laptop
 # na git pull alles heeft; alleen de voorbeeldvideo's niet
 spotlight/voorbeeld-*

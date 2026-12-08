@@ -7,6 +7,8 @@ CinePlayer — PlayerController: alles rond libmpv, zonder widgets.
   (mpv's eigen playlist met loop-playlist); `step(±1)` gaat naar de vorige/volgende film
 - 500 ms-poll → `position_changed(pos, dur, paused)` voor de statusmelding aan het paneel
 - `set_speed`, `set_volume`, `duur`: tempo en geluid voor de spotlight (spotlight_laag.py)
+- `gebruik_ytdlp`, `einde`, `leeg`: YouTube afspelen (youtube_speler.py). Een YouTube-adres gaat gewoon naar
+  `play(adres)`; mpv's ingebouwde ytdl-hook zoekt er met yt-dlp de video bij.
 - `set_overlay(QImage)` legt een beeldlaag (BGRA, premultiplied) over het beeld via
   mpv's overlay-add; None haalt hem weg. Na een nieuwe `play()` wordt hij opnieuw gezet.
 - geen OSD, geen OSC, geen toetsbindingen: puur beeld en geluid
@@ -15,6 +17,7 @@ CinePlayer — PlayerController: alles rond libmpv, zonder widgets.
 from __future__ import annotations
 
 import logging
+import os
 
 from PyQt6.QtCore import QObject, QTimer, pyqtSignal
 
@@ -44,6 +47,8 @@ class PlayerController(QObject):
         self.mpv["cache"] = "yes"
         self.path: str = ""
         self.duration: float = 0.0
+        self.ytdl_fout = ""             # laatste foutmelding van mpv's ytdl-hook (YouTube), voor het paneel
+        self._ytdlp = ""                # het yt-dlp dat mpv nu gebruikt (pad), zie gebruik_ytdlp
         self._pending_start = 0.0       # hervatpositie, toegepast zodra de duur bekend is
         self._list: list[str] = []      # speellijst (leeg = één film in herhaling)
         self._list_offset = 0           # bij welke film de lijst aan mpv is aangeboden
@@ -58,6 +63,8 @@ class PlayerController(QObject):
     def _on_log(self, level: str, component: str, message: str) -> None:
         if level in ("error", "fatal"):
             _log.error("mpv [%s] %s", component, message.rstrip())
+            if component == "ytdl_hook":
+                self.ytdl_fout = message.strip()[:200]
 
     # ── koppeling / laden ───────────────────────────────────────────────
     def attach(self, wid: int) -> None:
@@ -70,6 +77,7 @@ class PlayerController(QObject):
         tijd staat het beeld op pauze zodat je het begin niet even ziet."""
         self.path = path
         self.duration = 0.0
+        self.ytdl_fout = ""
         self._list, self._list_offset = [], 0
         self._pending_start = float(start) if start and start > 1.0 else 0.0
         try:
@@ -181,6 +189,44 @@ class PlayerController(QObject):
             return True
         except Exception as e:  # noqa: BLE001
             _log.warning("spring naar %s: %s", seconds, e)
+            return False
+
+    # ── YouTube ─────────────────────────────────────────────────────────
+    def gebruik_ytdlp(self, pad, formaat: str) -> None:
+        """mpv's ytdl-hook aanzetten en vertellen waar yt-dlp staat en welke kwaliteit hij moet kiezen. Pas als
+        er een YouTube-video gevraagd wordt: een laptop die dat nooit doet merkt er niets van. De map van
+        yt-dlp komt ook in PATH (daar zoekt de hook als hij de instelling niet kent)."""
+        pad = str(pad)
+        if pad == self._ytdlp:
+            return
+        self._ytdlp = pad
+        map_ = os.path.dirname(pad)
+        if map_ and map_ not in os.environ.get("PATH", "").split(os.pathsep):
+            os.environ["PATH"] = map_ + os.pathsep + os.environ.get("PATH", "")
+        # Volgorde telt: een oudere hook leest zijn instelling één keer, bij het laden (dat is `ytdl` aanzetten).
+        # 'append' neemt de tekst letterlijk: een Windows-pad (C:\..., spaties) hoeft dus niet omgezet.
+        try:
+            self.mpv.command("change-list", "script-opts", "append", "ytdl_hook-ytdl_path=" + pad)
+        except Exception as e:  # noqa: BLE001 — dan vindt de hook hem via PATH
+            _log.warning("mpv: pad van yt-dlp niet door te geven (%s); hij zoekt dan in PATH", e)
+        for naam, waarde in (("ytdl-format", formaat), ("ytdl", True)):
+            try:
+                self.mpv[naam] = waarde
+            except Exception as e:  # noqa: BLE001 — een oude of kale libmpv kent de instelling niet
+                _log.warning("mpv kent '%s' niet (%s): YouTube werkt dan misschien niet", naam, e)
+
+    def einde(self) -> bool:
+        """Is het bestand afgelopen? (Zonder herhaling blijft mpv dan op het laatste beeld staan.)"""
+        try:
+            return bool(self.mpv.eof_reached)
+        except Exception:  # noqa: BLE001
+            return False
+
+    def leeg(self) -> bool:
+        """Heeft mpv niets geladen? Na een `play` betekent dat: laden mislukt."""
+        try:
+            return bool(self.mpv.idle_active)
+        except Exception:  # noqa: BLE001
             return False
 
     # ── tekstlaag ───────────────────────────────────────────────────────

@@ -22,6 +22,8 @@ Opdrachten geven (geen login nodig, alleen lokaal):
       (opmaak van de eigen tekst: grootte, plek, kleur, per regel; alleen de velden die je meestuurt veranderen)
   curl -X POST "http://127.0.0.1:8765/api.php?action=command" -d '{"cmd":"uitlijnen","element":"titel","dy":-0.5}'
   curl -X POST "http://127.0.0.1:8765/api.php?action=command" -d '{"cmd":"spotlight","naam":"behemoth"}'   (naam leeg = stoppen; next/prev = scène)
+  curl -X POST "http://127.0.0.1:8765/api.php?action=command" -d '{"cmd":"youtube","url":"https://www.youtube.com/watch?v=bFivPcgQARo"}'
+      (YouTube als achtergrond, in een lus; url leeg = stoppen; een film of speellijst kiezen stopt hem ook)
   curl        "http://127.0.0.1:8765/api.php?action=players"
   curl        "http://127.0.0.1:8765/api.php?action=status&player=lp"
 """
@@ -44,7 +46,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 API_KEY = json.loads((Path(__file__).resolve().parent.parent / "settings.json").read_text("utf-8")).get("api_key", "")
 
-DEFAULT_COMMAND: dict = {"seq": 0, "video": None, "playlist": None, "spotlight": None, "rescan": 0, "issued_at": 0,
+DEFAULT_COMMAND: dict = {"seq": 0, "video": None, "playlist": None, "spotlight": None, "youtube": None,
+                         "rescan": 0, "issued_at": 0,
                          "seek": {"n": 0, "delta": 0}, "skip": {"n": 0, "delta": 0},
                          "overlay": {"aan": False, "af_en_toe": False, "ritme": {"tekst": 30, "schoon": 30},
                                      "modus": "highlight", "geschiedenis": 30,
@@ -160,10 +163,24 @@ class Handler(BaseHTTPRequestHandler):
                     _command["video"] = body.get("video")
                     _command["playlist"] = None
                     _command["spotlight"] = None        # een film of speellijst kiezen stopt de spotlight
+                    _command["youtube"] = None          # en YouTube
                 elif c == "playlist":
                     _command["playlist"] = body.get("name")
                     _command["video"] = None
                     _command["spotlight"] = None
+                    _command["youtube"] = None
+                elif c == "youtube":
+                    from cineplayer.youtube import video_id
+                    url = body.get("url")
+                    yt = video_id(url) if url else None
+                    if url and yt is None:
+                        self._send({"ok": False, "error": "Dit is geen link naar een YouTube-video."}, 400)
+                        return
+                    _command["youtube"] = yt            # de laptop krijgt alleen het nummer, nooit de link
+                    if yt:
+                        _command["spotlight"] = None
+                elif c in ("next", "prev") and _command.get("youtube") and not _command.get("spotlight"):
+                    pass                                # YouTube speelt: er is geen vorige of volgende
                 elif c == "spotlight":
                     naam = body.get("naam")
                     _command["spotlight"] = naam if isinstance(naam, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,39}", naam) else None

@@ -156,6 +156,16 @@ de lobby-website.
   de laptop hem kleiner en zegt het paneel op hoeveel procent. Naast de opmaak staat een miniatuur van
   wat de laptop toont. Elke klik gaat direct naar de laptop; ben je nog aan het typen, dan gaat de
   opmaak mee met Tonen.
+- **YouTube als achtergrond** (8 december): op het paneel, in de kaart "YouTube als achtergrond" (boven de
+  speellijsten), plak je een YouTube-link en klik je Afspelen. De laptop speelt die video dan in plaats van de
+  films, **in een lus**, tot je Stoppen klikt of een film of speellijst kiest. De tekst over de video werkt er
+  gewoon overheen. Elke link die je afspeelt blijft in een lijst staan (voor alle laptops), zodat je er later
+  één kunt **kiezen**; met het kruisje haal je hem eruit. De laptop zoekt de video eerst op: tot dat gelukt is,
+  en als YouTube het niet doet (video weg, geen internet), **spelen de films gewoon door** en staat de reden op
+  het paneel; de laptop probeert het dan steeds opnieuw (na 30 seconden, oplopend tot elke 10 minuten). Het
+  hulpprogramma dat daarvoor nodig is (yt-dlp) haalt de speler de eerste keer zelf op. +30 s en Spring naar
+  werken ook in de YouTube-video; Vorige en Volgende niet (het paneel zegt dat). Na een herstart van de
+  speler komt de YouTube-video vanzelf terug (eerst even een film, tot hij gevonden is).
 - **Spotlight** (4 december; een demo, zie hoofdstuk 8): één film of één evenement uitgelicht, in een
   lus tot je hem stopt. De laptop speelt de trailer en tekent er live een voorstelling overheen:
   het LAB-1-logo dat volloopt, de titel letter voor letter, stukken trailer met geluid en een balk
@@ -197,7 +207,8 @@ Status (zie `KioskWindow.status_snapshot`):
 | `overlay` | stand van de tekstlaag (`aan`, `af_en_toe`, `modus`, …), plus `programma` (ok/fout/laden), `films`, `titel`, `zichtbaar` (staat er nu tekst op het scherm), `klaar` (laag getekend: `rects` en miniatuur kloppen), `fase` en `fase_rest` (alleen bij 'af en toe': verborgen/in/zichtbaar/uit en de seconden tot de volgende fase), `rects` (vakken van `geheel`, `titel`, `lijst`; bij een eigen tekst alleen `eigen`), `preview_at`, en soms `preview` (JPEG in base64). Bij een eigen tekst ook `eigen_schaal`: 100 = op de gevraagde grootte, lager = zoveel procent ervan omdat hij anders niet past |
 | `settings_open` | true als het instellingenvenster open staat |
 | `spotlight` | `{actief, titel, scene, positie, duur, voorstelling, films}`: `actief` is de naam van de spotlight die speelt (of null), `scene` de scène van nu, `positie` en `duur` de plek in de lus (seconden), `voorstelling` de regel met de eerstvolgende voorstelling, `films` de spotlights op deze laptop als `{naam, titel}`. Tijdens een spotlight is `video` null en zijn `position` en `duration` die van de lus |
-| `error` | foutmelding voor het paneel, of leeg |
+| `youtube` | `{kan, wens, speelt, titel, toestand, fout}`: `kan` is altijd true (zo ziet het paneel dat deze speler YouTube kent; een speler van ervoor laat het veld weg), `wens` het nummer van de gevraagde video (of null), `speelt` het nummer als hij echt speelt, `titel` de titel volgens YouTube, `toestand` leeg, `zoeken`, `ophalen` (yt-dlp wordt opgehaald), `klaar` (gevonden, begint zo), `speelt`, `fout` (lukt niet, probeert het opnieuw) of `opgegeven` (drie keer afspelen mislukt, wacht op een nieuwe klik), `fout` de reden. Speelt YouTube, dan is `video` null en zijn `position` en `duration` die van de YouTube-video |
+| `error` | foutmelding voor het paneel, of leeg (ook de reden als YouTube niet lukt) |
 | `hostname`, `version`, `videos_dir`, `seq_applied` | ter informatie |
 
 Opdracht (zie `KioskWindow.apply_command`):
@@ -208,6 +219,7 @@ Opdracht (zie `KioskWindow.apply_command`):
   "video": "map/film.mp4",
   "playlist": null,
   "spotlight": null,
+  "youtube": null,
   "skip": {"n": 0, "delta": 0},
   "seek": {"n": 3, "delta": 30, "naar": null},
   "rescan": 0,
@@ -268,10 +280,25 @@ Opdracht (zie `KioskWindow.apply_command`):
   een spotlight is `skip` de volgende of vorige scène en doet `seek` niets. Een speler van ervoor
   kent het veld niet en speelt gewoon door.
 
+- `youtube`: het nummer van een YouTube-video (precies 11 tekens uit `A-Z a-z 0-9 _ -`), of null. Staat er
+  een nummer, dan speelt de laptop die video in een lus en niet `video` of `playlist` (een `spotlight` gaat
+  nog voor). **De laptop krijgt nooit een link**: het paneel stuurt `cmd: youtube` met `url` (een link of een
+  nummer; leeg = stoppen), de server haalt het nummer eruit (`youtube_id()` in `lib.php`) en weigert al het
+  andere; de laptop maakt van het nummer zelf het adres en negeert alles wat geen nummer is. `cmd: play` en
+  `cmd: playlist` zetten `youtube` op null; `cmd: youtube` zet `spotlight` op null; `next` en `prev` worden
+  geweigerd zolang `youtube` gezet is. Meldt de laptop geen `status.youtube.kan` (oude speler), dan weigert de
+  server `cmd: youtube` met de uitleg dat die laptop `git pull` nodig heeft. Een speler van ervoor kent het
+  veld niet en speelt gewoon door.
+
 **Paneel naar server** (ingelogde sessie plus CSRF-token, dus niet voor de speler):
 `GET api.php?action=players`, `GET api.php?action=status&player=<id>`,
 `POST api.php?action=command` met `{csrf, player, cmd, …}` waarbij `cmd` is
-`play | playlist | spotlight | next | prev | seek | rescan | overlay | uitlijnen`, en `GET preview.php?player=<id>`.
+`play | playlist | spotlight | youtube | next | prev | seek | rescan | overlay | uitlijnen`, en `GET preview.php?player=<id>`.
+`GET api.php?action=youtube` geeft de bewaarde YouTube-video's `{lijst: [{id, titel}]}` (één lijst voor alle
+laptops, `data/youtube.json`, de nieuwste eerst, hooguit 40: is hij vol, dan weigert de server een nieuwe);
+`POST api.php?action=youtube` met `{csrf, weg: <nummer>}` haalt er een uit. `cmd: youtube` zet een nieuwe
+video zelf in de lijst; de titel vraagt de server aan YouTube (oEmbed), lukt dat niet dan toont het paneel
+de titel die de laptop meldt.
 `player: "all"` werkt al voor `overlay` en `uitlijnen`; er is nog geen knop voor.
 
 **Tabblad Lobby** (ook sessie plus CSRF): `GET api.php?action=lobby` geeft de instellingen en keuzes
@@ -312,6 +339,8 @@ cineplayer/
   spotlight.py           spotlight zonder Qt: film.json lezen, speeltijden en data, de stand (aftellen), het draaiboek
   spotlight_beeld.py     spotlight tekenen: per scène de laag over de trailer (losse plaatjes, 25 keer per seconde)
   spotlight_laag.py      spotlight afspelen: stuurt mpv (springen, tempo, geluid) en zet de laag erin
+  youtube.py             YouTube zonder Qt: nummer uit een link, yt-dlp ophalen (met controlegetal), de video opzoeken
+  youtube_speler.py      YouTube afspelen: opzoeken in een eigen draad, starten, de lus bewaken, terugvallen op de films
   main_window.py         KioskWindow: alles aan elkaar; opdrachten toepassen; status
   settings_window.py     het kleine instellingenvenster na het kruisje
 fonts/                   Bebas Neue en Unibody 8 Pro (van de lobby-website)
@@ -319,7 +348,8 @@ beeld/lab1-logo.png      het LAB-1-logo, wit op doorzichtig (van de site, vergro
 spotlight/<naam>/        één spotlight: film.json, poster, trailer.mp4 en eventueel foto's. In git: behemoth, vroegpieken
 tools/dev_server.py      bootst api.php na op poort 8765, zonder login, meerdere spelers
 tests/                   pytest: library, config, verbinding, programma-logica, speellijsten, tekstlaag, ritme,
-                         opdrachten, scherm, kioskvenster met nep-mpv (doorspelen, willekeurige start), spotlight
+                         opdrachten, scherm, kioskvenster met nep-mpv (doorspelen, willekeurige start), spotlight,
+                         youtube (link herkennen, ophalen, opzoeken, de bewaker met een nep-klok)
 ```
 
 `spotlight/<naam>/film.json`: `titel`, `kop`, `regie`, `cast`, `tekst`, `feiten`, `citaten` (`tekst`,
@@ -331,8 +361,9 @@ daarbij `"soort": "evenement"`, `data` (`datum`, `tijd`, `tot`: het staat niet i
 `accent` en `confetti` (kleuren). Alleen bestandsnamen uit de eigen map tellen.
 
 Niet in git, per laptop: `settings.json` (kopieer `settings.example.json`), `state.json`,
-`player.log`, `programma-cache.json`, `playlists/`, de inhoud van `videos/`, `libmpv-2.dll`, en de
-voorbeeldopnamen `spotlight/voorbeeld-*`.
+`player.log`, `programma-cache.json`, `playlists/`, de inhoud van `videos/`, `libmpv-2.dll`, de
+voorbeeldopnamen `spotlight/voorbeeld-*`, en de map `hulp/` (daar zet de speler zelf `yt-dlp.exe` neer,
+voor YouTube).
 
 ## 6. Een laptop inrichten
 
@@ -349,6 +380,9 @@ voorbeeldopnamen `spotlight/voorbeeld-*`.
    Komt hij op het verkeerde scherm: kies het scherm in het instellingenvenster (kruisje), of
    start met `python player.py --scherm 2`.
 5. Bijwerken later: `git pull` en de speler herstarten.
+6. Voor YouTube hoeft er niets geïnstalleerd: de speler haalt `yt-dlp.exe` zelf op (24 MB, naar `hulp/`) zodra
+   iemand op het paneel de eerste YouTube-video kiest. De laptop moet daarvoor `github.com` en `youtube.com`
+   kunnen bereiken. Blokkeert de virusscanner het bestand, dan staat op het paneel "yt-dlp starten mislukt".
 
 Bekende spelers: `lp` (ontwikkel-pc van de eigenaar), `NINTENDO-CORNER`, `SCENE-CORNER`.
 Op de LAB-1-laptops staat de clone in `C:\Users\LAB-1\Desktop\video_player\lab1_laptops_video_backend`.
@@ -453,6 +487,23 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
   komen; (4) de opmaak per regel hoort bij het regelnummer: een nieuwe tekst erft de opmaak van de
   vorige, Wissen haalt hem weg, "Opmaak terug naar standaard" zet alles terug; (5) een van de negen
   vaste plekken zet ook de regels links, in het midden of rechts.
+- **YouTube als achtergrond, op de laptops** (8 december). De eigenaar: "ik wil ook een youtube link kunnen
+  afspelen als achtergrond ... ik moet m wel kunnen kiezen. hij moet blijven loopen", met als voorbeeld een
+  haardvuur van drie uur (`bFivPcgQARo`). Op de vraag waar: **"Op de laptops"** (niet het lobbyscherm). Op de
+  vraag hoe het hulpprogramma yt-dlp op de laptops komt: **"Speler haalt het zelf op"**: de speler downloadt
+  `yt-dlp.exe` bij de makers (github.com/yt-dlp, met controle van het controlegetal) en vervangt het als
+  YouTube iets verandert; hij hoeft alleen `git pull` te doen. Alleen yt-dlp is zo goedgekeurd: komt er ooit
+  nog een programma bij (yt-dlp waarschuwt dat het later een JavaScript-programma als deno nodig kan hebben),
+  vraag het dan eerst. Keuzes van Claude, niet apart gevraagd: (1) **streamen, niet downloaden**: mpv speelt
+  de video rechtstreeks van YouTube (een haardvuur van drie uur is 3 GB, en samenvoegen vraagt ffmpeg, dat
+  niet op de laptops staat); zonder internet dus geen YouTube, dan spelen de films; (2) **eerst opzoeken, dan
+  pas de film onderbreken**, en bij elke storing terug naar de films in plaats van een zwart scherm; (3) de
+  laptop krijgt **alleen het nummer** van de video, nooit een link of vrije tekst; (4) de lijst met bewaarde
+  links is **één lijst voor alle laptops** en vult zichzelf (elke afgespeelde link), zonder aparte knop
+  "bewaren"; (5) hooguit 1080p en liefst H.264, omdat hardware-decoderen uit staat; (6) lukt het afspelen op
+  een laptop drie keer achter elkaar niet, dan stopt het proberen tot iemand de video opnieuw aanklikt: elke
+  poging onderbreekt de film een paar seconden; (7) Vorige en Volgende doen niets bij YouTube en zeggen dat.
+  Dat het een video van iemand anders is die in een openbare ruimte speelt, is aan de eigenaar.
 - **Spotlight is een demo, hard met deze data** (4 december). De eigenaar vroeg: "ga helemaal los met
   1 film ... noem de acteurs, gebruik stukken van de trailer ... ik wil de potentie zien ... impress
   me", daarna "gebruik ook het logo van lab 1", en "doe hetzelfde met 1 voorbeeld evenement"
@@ -534,6 +585,22 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
   toont 'Faulting module name' en 'Fault offset'. Steeds dezelfde offset is een vaste fout; de
   'time stamp' van een dll is de bouwdatum (hex, seconden sinds 1970). Zo bleek op 22 november
   `libmpv-2.dll` van juni 2023 de boosdoener.
+- **YouTube en mpv**: mpv speelt een YouTube-adres af met zijn ingebouwde **ytdl-hook** (een Lua-script in
+  libmpv) en die start yt-dlp. In libmpv staat die hook standaard uit; `PlayerController.gebruik_ytdlp` zet
+  hem aan zodra de eerste YouTube-video start. De volgorde telt: eerst het pad van yt-dlp doorgeven
+  (`change-list script-opts append`, dat neemt een Windows-pad letterlijk), dan pas `ytdl=yes`, want een
+  oudere hook leest zijn instelling alleen bij het laden. De map `hulp/` staat ook in PATH, als vangnet. Een
+  libmpv zonder Lua kan geen YouTube: dan meldt het paneel "afspelen mislukt" en na drie keer "gestopt".
+- **Het adres van YouTube verloopt** na een uur of zes. De lus doet mpv zelf (`loop-file=inf`, zonder
+  onderbreking); `youtube_speler.py` laadt de video opnieuw (vers adres) als het adres ouder is dan 4,5 uur en
+  de video net opnieuw begint, of meteen als het ouder is dan 5 uur en een kwartier. **Opnieuw laden geeft een
+  paar seconden zwart** (yt-dlp draait dan weer); dat is ook zo bij de start.
+- **yt-dlp**: het losse programma (`yt-dlp.exe`) heeft geen Python of ffmpeg nodig. Het start traag (een paar
+  seconden, het pakt zichzelf uit) en loopt geregeld achter op YouTube: mislukt het opzoeken met een bestand
+  van meer dan een dag oud, dan haalt de speler één keer de nieuwste. yt-dlp van december 2026 waarschuwt dat
+  opzoeken zonder JavaScript-programma (deno) later niet meer werkt; nu werkt het zonder.
+- **Titels van YouTube zijn tekst van buiten**: in `index.php` gaan ze met `JSON_HEX_TAG` de pagina in en
+  altijd door `esc()`.
 - **Spotlight en mpv**: de trailer speelt in mpv; de laag regelt de rest. Elke scène komt uit zwart en
   gaat naar zwart (0,5 en 0,35 s); onder dat zwart springt mpv naar het volgende stuk en verandert het
   tempo (kaarten 0,5, trailerstukken 1,0) en het geluid. `SpotlightLaag.stop()` zet tempo en geluid
@@ -576,8 +643,8 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
    in `/lab-1/lobby-video/`. Op 4 december kwam het nieuwe bestand `lichtkrant.php` erbij, en de
    eigen tekst en de spotlight (`index.php`, `api.php`, `lib.php`; de opdracht moet dan ook het veld
    `spotlight` bevatten). Op 8 december de opmaak van de eigen tekst (weer `index.php`, `api.php`,
-   `lib.php`). Controleer met curl of alles op de hosting staat: de opdracht moet de
-   velden `playlist`, `skip`, `overlay.af_en_toe`, `overlay.ritme`, `overlay.eigen_tekst`, `overlay.eigen_opmaak` en `seek.naar` bevatten, en
+   `lib.php`), en dezelfde dag YouTube (weer die drie). Controleer met curl of alles op de hosting staat: de opdracht moet de
+   velden `playlist`, `skip`, `youtube`, `overlay.af_en_toe`, `overlay.ritme`, `overlay.eigen_tekst`, `overlay.eigen_opmaak` en `seek.naar` bevatten, en
    `https://0111.nl/lab-1/lobby-video/beheer.php` moet doorsturen (302) naar het paneel. Speler
    en paneel van verschillende versies werken samen (hoofdstuk 4); alleen 'af en toe' en springen
    naar een tijd doen dan gewoon aan of niets, en een oude speler toont bij een eigen tekst gewoon
@@ -598,6 +665,11 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
    met ffmpeg over de trailer is gelegd, en het paneel met een nep-laptop. Nog niet in echte mpv op
    Windows: springen onder het zwart, tempo 0,5, geluid in- en uitfaden, en of een trage laptop de
    25 beelden per seconde haalt (zonder hardware-decoderen een 1080p-trailer plus de laag).
+   En **YouTube** (8 december): getest met nep-mpv en een nep-klok, het paneel met een nep-laptop, en echt:
+   `yt-dlp.exe` ophalen met controlegetal en de voorbeeldvideo opzoeken (op een Mac, zonder mpv). **Nog niet
+   in echte mpv gezien**, dus op een laptop te testen: of de libmpv daar de ytdl-hook heeft en YouTube
+   afspeelt; of Windows Defender `yt-dlp.exe` laat staan; of 1080p van YouTube soepel loopt zonder
+   hardware-decoderen; of de lus naadloos is (knop "10 s voor het einde"); en het verse adres na 4,5 uur.
 10. **Spotlight met alleen een naam** (gevraagd als vraag, niet als opdracht, 4 december). Nu vult
    iemand de map met de hand. De filmpagina op lab-1.nl heeft alles behalve het trailerbestand en
    perscitaten: titel, poster, cast, regie, feiten, tekst en het YouTube-nummer van de trailer; een

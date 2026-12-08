@@ -204,3 +204,183 @@ def test_spotlight_gaat_verder_na_een_herstart(venster, tmp_path: Path, monkeypa
     venster._after_show()
     assert ("play", str(trailer)) in venster.ctrl.mpv.cmds
     assert venster.status_snapshot()["spotlight"]["actief"] == "proef"
+
+
+# ── YouTube als achtergrond ─────────────────────────────────────────────
+YT = "bFivPcgQARo"
+YT_URL = "https://www.youtube.com/watch?v=" + YT
+
+
+def nep_youtube(win, antwoord=None) -> list[str]:
+    """Het opzoeken van de video namaken (geen draad, geen internet); geeft de lijst van gezochte nummers."""
+    from cineplayer.youtube import Info
+    gezocht: list[str] = []
+    win._yt_antwoord = antwoord or (lambda yt: Info(yt, "Haardvuur", 600.0))
+
+    def zoeker(yt, meld=None):
+        gezocht.append(yt)
+        uit = win._yt_antwoord(yt)
+        if isinstance(uit, Exception):
+            raise uit
+        return uit
+
+    win.youtube._zoeker, win.youtube._in_draad = zoeker, False
+    return gezocht
+
+
+def gespeeld(win) -> list[str]:
+    """Wat er los (niet als speellijst) in mpv is geladen."""
+    return [c[1] for c in win.ctrl.mpv.cmds if c[0] == "play"]
+
+
+def test_youtube_van_het_paneel_speelt_in_een_lus_over_de_films_heen(venster) -> None:
+    nep_youtube(venster)
+    venster._after_show()
+    venster.apply_command({"seq": 5, "video": "a1.mp4"})
+    venster.apply_command({"seq": 6, "video": "a1.mp4", "youtube": YT})
+    mpv = venster.ctrl.mpv
+    assert gespeeld(venster) == [YT_URL]
+    assert mpv.props["loop-file"] == "inf" and mpv.props["loop-playlist"] == "no"   # mpv herhaalt zelf
+    assert mpv.props["ytdl"] is True and "avc1" in mpv.props["ytdl-format"]
+    assert any(c[:3] == ("change-list", "script-opts", "append") and c[3].startswith("ytdl_hook-ytdl_path=")
+               for c in mpv.cmds)
+    s = venster.status_snapshot()
+    assert s["video"] is None and s["playlist"] is None and s["error"] == ""
+    assert s["youtube"] == {"kan": True, "wens": YT, "speelt": YT, "titel": "Haardvuur", "toestand": "speelt", "fout": ""}
+    assert venster.state.youtube == YT
+    # dezelfde opdracht bij de volgende poll, en nog eens klikken op dezelfde video: niet opnieuw laden
+    venster.apply_command({"seq": 6, "video": "a1.mp4", "youtube": YT})
+    venster.apply_command({"seq": 7, "video": "a1.mp4", "youtube": YT})
+    assert gespeeld(venster) == [YT_URL]
+    # stopt mpv toch aan het eind (verbinding weg), dan laadt de bewaker hem opnieuw, vanaf het begin
+    mpv.duration, mpv.time_pos, mpv.eof_reached = 600.0, 599.0, True
+    venster.youtube._tick()
+    assert gespeeld(venster) == [YT_URL, YT_URL]
+
+
+def test_een_film_kiezen_stopt_youtube(venster) -> None:
+    nep_youtube(venster)
+    venster._after_show()
+    venster.apply_command({"seq": 6, "video": "a1.mp4", "youtube": YT})
+    assert venster.status_snapshot()["youtube"]["speelt"] == YT
+    venster.apply_command({"seq": 7, "video": "a2.mp4", "youtube": None})
+    s = venster.status_snapshot()
+    assert s["video"] == "a2.mp4" and geladen(venster)[0] == "a2.mp4"
+    assert s["youtube"]["wens"] is None and s["youtube"]["speelt"] is None and s["youtube"]["toestand"] == ""
+    assert venster.state.youtube is None
+    venster.youtube._tick()                                         # de bewaker laat de film met rust
+    assert gespeeld(venster) == [YT_URL]
+
+
+def test_lukt_youtube_niet_dan_spelen_de_films_door_met_de_reden_op_het_paneel(venster) -> None:
+    from cineplayer.youtube import Info, YoutubeFout
+    gezocht = nep_youtube(venster, lambda yt: YoutubeFout("Video unavailable"))
+    venster._after_show()
+    venster.apply_command({"seq": 5, "video": "a1.mp4"})
+    aantal = len(venster.ctrl.mpv.cmds)
+    venster.apply_command({"seq": 6, "video": "a1.mp4", "youtube": YT})
+    s = venster.status_snapshot()
+    assert s["video"] == "a1.mp4" and gespeeld(venster) == []       # de film is niet onderbroken
+    assert not any(c[0] == "loadfile" for c in venster.ctrl.mpv.cmds[aantal:])
+    assert s["error"] == "YouTube: Video unavailable"
+    assert s["youtube"]["toestand"] == "fout" and s["youtube"]["speelt"] is None
+    # later lukt het wel: dan neemt YouTube het over
+    venster._yt_antwoord = lambda yt: Info(yt, "Haardvuur", 600.0)
+    venster.youtube._opnieuw()
+    assert gezocht == [YT, YT] and gespeeld(venster) == [YT_URL]
+    s = venster.status_snapshot()
+    assert s["video"] is None and s["error"] == "" and s["youtube"]["toestand"] == "speelt"
+
+
+def test_valt_youtube_weg_dan_komen_de_films_terug_en_daarna_youtube_weer(venster) -> None:
+    nep_youtube(venster)
+    venster._after_show()
+    venster.apply_command({"seq": 5, "video": "Map B/b1.mp4"})
+    venster.apply_command({"seq": 6, "video": "Map B/b1.mp4", "youtube": YT})
+    mpv = venster.ctrl.mpv
+    mpv.duration, mpv.time_pos = 600.0, 250.0
+    venster.youtube._tick()
+    mpv.idle_active = True                                          # mpv heeft niets meer (verbinding weg)
+    venster.youtube._gestart -= 60
+    venster.youtube._tick()
+    s = venster.status_snapshot()
+    assert s["video"] == "Map B/b1.mp4" and geladen(venster)[0] == "Map B/b1.mp4"
+    assert "afspelen mislukt" in s["error"] and s["youtube"]["toestand"] == "fout"
+    mpv.idle_active = False
+    venster.youtube._opnieuw()                                      # de wachttijd is om: opnieuw gezocht en gevonden
+    assert gespeeld(venster)[-1] == YT_URL and venster.status_snapshot()["youtube"]["speelt"] == YT
+    assert venster.ctrl._pending_start == 250.0                     # verder waar hij was
+
+
+def test_youtube_bij_het_opstarten_eerst_een_film_tot_de_video_gevonden_is(venster, monkeypatch) -> None:
+    from cineplayer.youtube import Info, YoutubeFout
+    nep_youtube(venster, lambda yt: YoutubeFout("geen verbinding"))
+    monkeypatch.setattr("random.choice", lambda seq: "a2.mp4")
+    venster.state.youtube = YT                                      # stond nog in state.json van de vorige keer
+    venster._after_show()
+    assert venster.status_snapshot()["video"] == "a2.mp4"           # geen zwart scherm
+    venster._yt_antwoord = lambda yt: Info(yt, "Haardvuur", 600.0)
+    venster.youtube._opnieuw()
+    assert venster.status_snapshot()["youtube"]["speelt"] == YT
+    # het eerste contact met het paneel (zelfde video) laadt niets opnieuw
+    venster.apply_command({"seq": 40, "video": None, "youtube": YT})
+    assert gespeeld(venster) == [YT_URL]
+
+
+def test_de_laptop_neemt_alleen_een_nummer_aan_geen_link(venster) -> None:
+    gezocht = nep_youtube(venster)
+    venster._after_show()
+    for fout in (YT_URL, "https://nep.example/x", YT + "x", "--exec=iets", 12345, {"id": YT}, ""):
+        venster.apply_command({"seq": 9, "video": "a1.mp4", "youtube": fout})
+        assert venster.state.youtube is None
+    assert gezocht == [] and gespeeld(venster) == []
+
+
+def test_spotlight_gaat_voor_en_daarna_komt_youtube_terug(venster) -> None:
+    nep_youtube(venster)
+    venster._after_show()
+    venster.apply_command({"seq": 6, "video": "a1.mp4", "youtube": YT})
+    venster.apply_command({"seq": 7, "video": "a1.mp4", "youtube": YT, "spotlight": "bestaat-niet"})
+    s = venster.status_snapshot()                                   # spotlight is er niet: YouTube speelt gewoon door
+    assert "Spotlight niet gevonden" in s["error"] and s["youtube"]["speelt"] == YT
+    assert gespeeld(venster) == [YT_URL]
+
+
+def test_instellingenvenster_stopt_youtube_en_start_speler_brengt_hem_terug(venster, monkeypatch) -> None:
+    nep_youtube(venster)
+    venster._after_show()
+    venster.apply_command({"seq": 6, "video": "a1.mp4", "youtube": YT})
+    monkeypatch.setattr(venster, "_show_player", lambda: None)
+    venster.open_settings()
+    venster.youtube._tick()
+    assert venster.status_snapshot()["youtube"]["speelt"] is None
+    venster.resume_player()
+    assert gespeeld(venster) == [YT_URL, YT_URL] and venster.status_snapshot()["youtube"]["speelt"] == YT
+
+
+def test_state_onthoudt_alleen_een_geldig_youtube_nummer(tmp_path: Path) -> None:
+    import json
+    from cineplayer.config import State
+    f = tmp_path / "state.json"
+    for waarde, verwacht in ((YT, YT), (YT_URL, None), ("x", None), (5, None), (None, None)):
+        f.write_text(json.dumps({"youtube": waarde}), encoding="utf-8")
+        assert State.load(f).youtube == verwacht
+    st = State.load(f)
+    st.youtube = YT
+    st.save(f)
+    assert json.loads(f.read_text(encoding="utf-8"))["youtube"] == YT
+
+
+def test_dezelfde_youtube_video_opnieuw_aanklikken_probeert_het_meteen_weer(venster) -> None:
+    from cineplayer.youtube import Info, YoutubeFout
+    gezocht = nep_youtube(venster, lambda yt: YoutubeFout("geen verbinding"))
+    venster._after_show()
+    venster.apply_command({"seq": 5, "video": "a1.mp4"})
+    venster.apply_command({"seq": 6, "video": "a1.mp4", "youtube": YT})
+    assert gezocht == [YT] and venster.youtube._later.isActive()    # wacht 30 seconden op de volgende poging
+    venster.apply_command({"seq": 6, "video": "a1.mp4", "youtube": YT})          # gewone poll: blijft wachten
+    venster.apply_command({"seq": 7, "video": "a1.mp4", "youtube": YT, "overlay": {"aan": True}})   # klik op de tekstlaag: ook
+    assert gezocht == [YT]
+    venster._yt_antwoord = lambda yt: Info(yt, "Haardvuur", 600.0)
+    venster.apply_command({"seq": 8, "video": "a1.mp4", "youtube": YT, "overlay": {"aan": True}})   # de video opnieuw aangeklikt
+    assert gezocht == [YT, YT] and venster.status_snapshot()["youtube"]["speelt"] == YT

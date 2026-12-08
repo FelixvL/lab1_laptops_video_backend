@@ -6,7 +6,9 @@ Eén fullscreen venster zonder rand met twee bladen:
   1  video (mpv in een native child-venster)   — de videomap die doorspeelt (vanaf de gekozen
                                                  film, bij het opstarten een willekeurige) of een
                                                  speellijst, met optioneel de tekstlaag; of een
-                                                 spotlight (één film uitgelicht, zie spotlight.py)
+                                                 spotlight (één film uitgelicht, zie spotlight.py);
+                                                 of een YouTube-video als achtergrond, in een lus
+                                                 (youtube_speler.py), ook met de tekstlaag
 
 Het venster past opdrachten van het paneel toe (`apply_command`), houdt de
 videomap en de speellijsten bij en levert elke halve seconde een statusmomentopname
@@ -26,6 +28,7 @@ from __future__ import annotations
 
 import logging
 import random
+import re
 import socket
 from pathlib import Path
 
@@ -43,6 +46,7 @@ from .scherm import kies_scherm
 from .spotlight import Film, vind_films
 from .spotlight_laag import SpotlightLaag
 from .tekstlaag import Tekstlaag
+from .youtube_speler import YoutubeSpeler
 
 _log = logging.getLogger("cineplayer.window")
 
@@ -56,6 +60,7 @@ CLOSE_MARGIN = 16
 LIST_PREFIX = "speellijst:"  # merkteken in _current_video_abs als er een speellijst speelt
 MAP_PREFIX = "map:"          # merkteken als de videomap doorspeelt (gevolgd door de startfilm)
 SPOT_PREFIX = "spotlight:"   # merkteken als er een spotlight speelt (gevolgd door de naam)
+YT_PREFIX = "youtube:"       # merkteken als er een YouTube-video speelt (gevolgd door het nummer)
 
 
 class CloseButton(QWidget):
@@ -174,6 +179,9 @@ class KioskWindow(QMainWindow):
         self.tekstlaag = Tekstlaag(self.ctrl, cfg.programma_url, cfg.overlay_uitlijning, self)
         # Spotlight: één film uitgelicht met trailer, poster, cast en speeltijden (vanaf het paneel)
         self.spotlight = SpotlightLaag(self.ctrl, cfg.programma_url, self)
+        # YouTube als achtergrond (vanaf het paneel): zoekt de video op, speelt hem in een lus en bewaakt dat
+        self.youtube = YoutubeSpeler(self.ctrl, self)
+        self.youtube.veranderd.connect(self._on_youtube)
 
         quit_action = QAction("Afsluiten", self)
         quit_action.setShortcut(QKeySequence("Ctrl+Q"))
@@ -301,6 +309,7 @@ class KioskWindow(QMainWindow):
         if self.poller is not None:
             self.poller.stop()
         self.spotlight.sluit()
+        self.youtube.sluit()
         self.tekstlaag.stop()
         self.ctrl.terminate()
         self.state.save()
@@ -520,6 +529,8 @@ class KioskWindow(QMainWindow):
             video = None
         spot = cmd.get("spotlight")
         spot = str(spot) if isinstance(spot, str) and spot else None
+        yt = cmd.get("youtube")             # alleen het nummer van de video; al het andere telt als 'geen'
+        yt = yt if isinstance(yt, str) and re.fullmatch(r"[A-Za-z0-9_-]{11}", yt) else None
         try:
             rescan = int(cmd.get("rescan", 0))
         except (TypeError, ValueError):
@@ -570,14 +581,17 @@ class KioskWindow(QMainWindow):
             bijzaak = True
             self.tekstlaag.configure(overlay)
 
-        differs = video != self.state.video or playlist != self.state.playlist or spot != self.state.spotlight
+        differs = (video != self.state.video or playlist != self.state.playlist
+                   or spot != self.state.spotlight or yt != self.state.youtube)
         self.state.video, self.state.playlist, self.state.seq = video, playlist, seq
-        self.state.spotlight = spot
+        self.state.spotlight, self.state.youtube = spot, yt
         # Een nieuwe seq betekent een klik op het paneel: dezelfde video opnieuw laden (hervat waar
         # hij was), behalve als die klik over de tekstlaag, springen of de videomap ging.
         if differs or (changed_seq and not bijzaak):
-            _log.info("opdracht #%d: %s", seq, f"spotlight {spot}" if spot else
+            _log.info("opdracht #%d: %s", seq, f"spotlight {spot}" if spot else f"YouTube {yt}" if yt else
                       f"speellijst {playlist}" if playlist else f"video {video}")
+            if yt and changed_seq:
+                self.youtube.nog_eens()     # een klik op het paneel: niet wachten op de volgende poging
             self._apply_state(restart=True)
         self.state.save()
 
@@ -591,8 +605,15 @@ class KioskWindow(QMainWindow):
         self._spot_fout = ""
         self.tekstlaag.set_actief(False)
         self.spotlight.stop()               # tempo en geluid weer gewoon, wat er hierna ook speelt
+        if not st.youtube:
+            self.youtube.wil(None)
         if st.spotlight and self._speel_spotlight(st.spotlight):
             return
+        if st.youtube:
+            if self._speel_youtube(st.youtube):
+                return
+            # YouTube kan (nog) niet: de films spelen. Is er nooit een film gekozen, dan een willekeurige.
+            willekeurig = willekeurig or not (st.video or st.playlist)
         if st.playlist:
             self._apply_playlist(restart, willekeurig)
             return
@@ -628,6 +649,41 @@ class KioskWindow(QMainWindow):
         self.stack.setCurrentIndex(PAGE_VIDEO)
         self._tekstlaag_maat()
         return True
+
+    def _speel_youtube(self, yt: str) -> bool:
+        """De YouTube-video met dit nummer afspelen, in een lus (dat bewaakt youtube_speler.py). Hij wordt eerst
+        opgezocht, in een eigen draad; tot dat gelukt is speelt door wat er speelde. True = hier is het
+        geregeld; False = er speelt niets bruikbaars, de films moeten het overnemen."""
+        self.youtube.wil(yt)
+        nu = self._current_video_abs
+        loopt = self.stack.currentIndex() == PAGE_VIDEO and self.ctrl.loaded
+        if self.youtube.speelt == yt and nu == YT_PREFIX + yt:
+            self._tekstlaag_maat()                  # speelt al: niet opnieuw laden (dat geeft seconden zwart)
+            return True
+        if not self.youtube.klaar(yt):
+            films = nu.startswith((MAP_PREFIX, LIST_PREFIX))
+            ander = nu.startswith(YT_PREFIX) and self.youtube.speelt is not None    # een andere YouTube-video
+            if loopt and (films or ander):
+                self._tekstlaag_maat()              # laten spelen tot de nieuwe gevonden is (zie _on_youtube)
+                return True
+            return False
+        self._save_positions()
+        self._list_files, self._list_index, self._map_rel = [], -1, []
+        if not self.youtube.start(yt):
+            return False
+        self._current_video_abs = YT_PREFIX + yt
+        self.stack.setCurrentIndex(PAGE_VIDEO)
+        self._tekstlaag_maat()
+        return True
+
+    def _on_youtube(self) -> None:
+        """De YouTube-speler meldt: de gevraagde video is gevonden (mag gaan spelen), of afspelen lukt niet
+        meer (dan weer de films, tot een nieuwe poging slaagt)."""
+        if self._quitting or self._settings_open or not self._ready or self.spotlight.actief:
+            return                                  # komt vanzelf goed bij de volgende _apply_state
+        if not self.state.youtube:
+            return
+        self._apply_state(restart=True)
 
     def _speel_map(self, rel: str, *, start: float) -> None:
         """De hele videomap achter elkaar spelen, beginnend bij `rel`: na een film de volgende in dezelfde
@@ -763,16 +819,18 @@ class KioskWindow(QMainWindow):
     def status_snapshot(self) -> dict:
         playing = self.stack.currentIndex() == PAGE_VIDEO and bool(self._current_video_abs)
         spot = playing and self._current_video_abs.startswith(SPOT_PREFIX)
-        in_list = playing and bool(self.state.playlist) and not spot
-        error = self._last_error or self._spot_fout
+        yt = playing and self._current_video_abs.startswith(YT_PREFIX)
+        in_list = playing and bool(self.state.playlist) and not spot and not yt
+        error = self._last_error or self._spot_fout or (self.youtube.fout if self.state.youtube else "")
         if self._settings_open and not error:
             error = "speler staat stil: instellingenvenster open op de laptop"
         spot_status = self.spotlight.status()
         spot_status["films"] = [{"naam": f.naam, "titel": f.titel} for f in self.spot_films]
         return {
             "id": self.cfg.player_id,
-            "video": self._video_label() if playing and not spot else None,
+            "video": self._video_label() if playing and not spot and not yt else None,
             "spotlight": spot_status,
+            "youtube": self.youtube.status(),
             "playlist": self.state.playlist if in_list else None,
             "playlist_index": self._list_index + 1 if in_list else 0,
             "playlist_count": len(self._list_files) if in_list else 0,
