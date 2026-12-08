@@ -24,6 +24,10 @@ Opdrachten geven (geen login nodig, alleen lokaal):
   curl -X POST "http://127.0.0.1:8765/api.php?action=command" -d '{"cmd":"spotlight","naam":"behemoth"}'   (naam leeg = stoppen; next/prev = scène)
   curl -X POST "http://127.0.0.1:8765/api.php?action=command" -d '{"cmd":"youtube","url":"https://www.youtube.com/watch?v=bFivPcgQARo"}'
       (YouTube als achtergrond, in een lus; url leeg = stoppen; een film of speellijst kiezen stopt hem ook)
+  curl -X POST "http://127.0.0.1:8765/api.php?action=afbeeldingen" --data-binary @logo.png
+      (een afbeelding aanbieden; het antwoord geeft de naam, bijvoorbeeld 3f2a9c0d1b7e4a55.png)
+  curl -X POST "http://127.0.0.1:8765/api.php?action=command" -d '{"cmd":"overlay","afbeelding":{"naam":"3f2a9c0d1b7e4a55.png","s":40,"x":50,"y":-50}}'
+      (afbeelding over de film: s = procent van het scherm, x en y = plek van -50 tot 50; naam leeg = weghalen)
   curl        "http://127.0.0.1:8765/api.php?action=players"
   curl        "http://127.0.0.1:8765/api.php?action=status&player=lp"
 """
@@ -55,8 +59,10 @@ DEFAULT_COMMAND: dict = {"seq": 0, "video": None, "playlist": None, "spotlight":
                                                     "lijst": {"x": 1, "y": 0, "s": 55}},
                                      "eigen_tekst": "",
                                      "eigen_opmaak": {"s": 100, "x": 0, "y": 0, "lijn": "midden", "kleur": "#ffffff",
-                                                      "letter": "dik", "regels": []}}}
+                                                      "letter": "dik", "regels": []},
+                                     "afbeelding": {"naam": "", "s": 40, "x": 0, "y": 0}}}
 _lock = threading.Lock()
+_afbeeldingen: dict[str, bytes] = {}    # naam → inhoud (alleen in het geheugen; het echte paneel bewaart ze in data/)
 
 
 def eigen_tekst_van(v: str) -> str:
@@ -116,6 +122,19 @@ class Handler(BaseHTTPRequestHandler):
                      "status": p["status"], "command": p["command"]} for pid, p in sorted(_players.items())],
                     "server_time": int(time.time())})
                 return
+            if action == "afbeelding_bestand":      # de laptop haalt de afbeelding op (met de API-sleutel)
+                data = _afbeeldingen.get((q.get("naam") or [""])[0])
+                if self.headers.get("X-Api-Key") != API_KEY:
+                    self._send({"ok": False, "error": "Ongeldige API-sleutel"}, 401)
+                elif data is None:
+                    self._send({"ok": False, "error": "Die afbeelding is er niet"}, 404)
+                else:
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/octet-stream")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+                return
             pid = _pick(q)
             if action == "preview":
                 data = _players.get(pid, {}).get("preview", b"") if pid else b""
@@ -135,6 +154,20 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802
         q = parse_qs(urlparse(self.path).query)
         action = (q.get("action") or [""])[0]
+        if action == "afbeeldingen":                # een afbeelding aanbieden: de inhoud is de hele aanvraag
+            from cineplayer.afbeelding import naam_voor
+            n = int(self.headers.get("Content-Length") or 0)
+            data = self.rfile.read(n) if n else b""
+            try:
+                naam = naam_voor(data)
+            except ValueError:
+                self._send({"ok": False, "error": "Dat is geen PNG, JPG, GIF of WebP"}, 400)
+                return
+            with _lock:
+                _afbeeldingen[naam] = data
+            print(f"afbeelding {naam} ({len(data)} bytes)", flush=True)
+            self._send({"ok": True, "naam": naam})
+            return
         body = self._body()
         if action == "poll":
             key = self.headers.get("X-Api-Key") or body.pop("key", None)
@@ -225,6 +258,13 @@ class Handler(BaseHTTPRequestHandler):
                     if isinstance(body.get("eigen_opmaak"), dict):      # opmaak van de eigen tekst: meegestuurde velden vervangen
                         from cineplayer.config import eigen_opmaak_van
                         ov["eigen_opmaak"] = eigen_opmaak_van({**ov.get("eigen_opmaak", {}), **body["eigen_opmaak"]})
+                    if isinstance(body.get("afbeelding"), dict):        # afbeelding over de film: meegestuurde velden vervangen
+                        from cineplayer.config import afbeelding_van
+                        nieuw = afbeelding_van({**ov.get("afbeelding", {}), **body["afbeelding"]})
+                        if nieuw["naam"] and nieuw["naam"] not in _afbeeldingen:
+                            self._send({"ok": False, "error": "Die afbeelding is er niet (eerst aanbieden met action=afbeeldingen)"}, 400)
+                            return
+                        ov["afbeelding"] = nieuw
                 elif c == "uitlijnen" and body.get("element") in ("geheel", "titel", "lijst"):
                     u = _command["overlay"]["uitlijning"][body["element"]]
                     if body.get("reset"):

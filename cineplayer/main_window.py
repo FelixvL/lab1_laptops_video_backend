@@ -37,6 +37,7 @@ from PyQt6.QtGui import QAction, QColor, QCursor, QGuiApplication, QKeySequence,
 from PyQt6.QtWidgets import QApplication, QLabel, QMainWindow, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget
 
 from . import __version__
+from .afbeelding_laag import Afbeeldinglaag
 from .config import Config, State, clean_player_id, parse_overlay, update_settings
 from .controller import PlayerController
 from .library import resolve_video, scan_videos
@@ -177,6 +178,11 @@ class KioskWindow(QMainWindow):
         self.ctrl.error.connect(self._on_player_error)
         # Tekstlaag: het filmprogramma over de video (aan/uit vanaf het paneel)
         self.tekstlaag = Tekstlaag(self.ctrl, cfg.programma_url, cfg.overlay_uitlijning, self)
+        # Afbeelding over de video (vanaf het paneel): een eigen laag onder de tekst, los van de stand van de tekst.
+        # Hij haalt het bestand zelf op bij het paneel, met het adres en de sleutel van dit moment.
+        self.afbeelding = Afbeeldinglaag(self.ctrl, lambda: (self.cfg.server_url, self.cfg.api_key), self)
+        self.tekstlaag.afbeelding = self.afbeelding
+        self.afbeelding.veranderd.connect(self.tekstlaag.afbeelding_veranderd)
         # Spotlight: één film uitgelicht met trailer, poster, cast en speeltijden (vanaf het paneel)
         self.spotlight = SpotlightLaag(self.ctrl, cfg.programma_url, self)
         # YouTube als achtergrond (vanaf het paneel): zoekt de video op, speelt hem in een lus en bewaakt dat
@@ -274,6 +280,7 @@ class KioskWindow(QMainWindow):
         self.rescan()
         self._refresh_playlists()
         self.tekstlaag.configure(self.state.overlay)
+        self.afbeelding.configure(self.state.overlay.get("afbeelding"))
         # Bij het opstarten een willekeurige film (wens van de eigenaar); daarna loopt de map door.
         # De eerste poll van het paneel verandert dit alleen als daar intussen iets anders is gekozen.
         self._ready = True
@@ -310,6 +317,7 @@ class KioskWindow(QMainWindow):
             self.poller.stop()
         self.spotlight.sluit()
         self.youtube.sluit()
+        self.afbeelding.sluit()
         self.tekstlaag.stop()
         self.ctrl.terminate()
         self.state.save()
@@ -330,6 +338,7 @@ class KioskWindow(QMainWindow):
         self._settings_open = True
         self._save_positions()
         self.tekstlaag.set_actief(False)
+        self.afbeelding.set_actief(False)
         self.spotlight.stop()
         self.ctrl.stop()
         self._current_video_abs = ""
@@ -442,6 +451,7 @@ class KioskWindow(QMainWindow):
         w, h = round(self.video.width() * dpr), round(self.video.height() * dpr)
         spot = self._current_video_abs.startswith(SPOT_PREFIX)
         self.tekstlaag.set_actief(actief and not spot, w, h)       # de spotlight tekent zijn eigen laag
+        self.afbeelding.set_actief(actief and not spot, w, h)
         if spot:
             self.spotlight.set_maat(w, h)
 
@@ -580,6 +590,7 @@ class KioskWindow(QMainWindow):
             self.state.overlay = overlay
             bijzaak = True
             self.tekstlaag.configure(overlay)
+            self.afbeelding.configure(overlay.get("afbeelding"))
 
         differs = (video != self.state.video or playlist != self.state.playlist
                    or spot != self.state.spotlight or yt != self.state.youtube)
@@ -604,6 +615,7 @@ class KioskWindow(QMainWindow):
         self._last_error = ""
         self._spot_fout = ""
         self.tekstlaag.set_actief(False)
+        self.afbeelding.set_actief(False)   # gaat pas een tel later echt weg: speelt er meteen weer iets, dan blijft hij staan
         self.spotlight.stop()               # tempo en geluid weer gewoon, wat er hierna ook speelt
         if not st.youtube:
             self.youtube.wil(None)

@@ -384,3 +384,84 @@ def test_dezelfde_youtube_video_opnieuw_aanklikken_probeert_het_meteen_weer(vens
     venster._yt_antwoord = lambda yt: Info(yt, "Haardvuur", 600.0)
     venster.apply_command({"seq": 8, "video": "a1.mp4", "youtube": YT, "overlay": {"aan": True}})   # de video opnieuw aangeklikt
     assert gezocht == [YT, YT] and venster.status_snapshot()["youtube"]["speelt"] == YT
+
+
+# ── afbeelding over de film (zie ook test_afbeelding.py) ────────────────
+def nep_afbeelding(win, tmp_path: Path) -> str:
+    """De laptop 'haalt' één PNG met een doorzichtige helft op, zonder netwerk en zonder draad. Geeft de naam."""
+    from PyQt6.QtCore import QBuffer, QIODevice
+    from PyQt6.QtGui import QColor, QImage
+    from cineplayer.afbeelding import naam_voor
+    img = QImage(400, 200, QImage.Format.Format_ARGB32)
+    img.fill(QColor(0, 0, 0, 0))
+    for y in range(200):
+        for x in range(200, 400):
+            img.setPixelColor(x, y, QColor(255, 0, 0, 255))
+    buf = QBuffer()
+    buf.open(QIODevice.OpenModeFlag.WriteOnly)
+    img.save(buf, "PNG")
+    data = bytes(buf.data())
+
+    def ophaler(adres, sleutel, naam, doel):
+        doel.parent.mkdir(parents=True, exist_ok=True)
+        doel.write_bytes(data)
+        return doel
+
+    win.afbeelding._ophaler, win.afbeelding._in_draad, win.afbeelding._map = ophaler, False, tmp_path / "afb"
+    return naam_voor(data)
+
+
+def afb_cmds(win, wat: str) -> list[tuple]:
+    """Wat mpv over de laag van de afbeelding (nummer 0) te horen kreeg."""
+    return [c for c in win.ctrl.mpv.cmds if c[0] == wat and c[1] == 0]
+
+
+def test_een_afbeelding_van_het_paneel_komt_over_de_film_en_blijft_bij_een_andere_film(venster, tmp_path: Path) -> None:
+    naam = nep_afbeelding(venster, tmp_path)
+    venster._after_show()
+    venster.apply_command({"seq": 5, "video": "a1.mp4"})
+    mpv = venster.ctrl.mpv
+    geladen_n = lambda: sum(1 for c in mpv.cmds if c[0] == "loadfile" and c[2] == "replace")     # noqa: E731
+    n = geladen_n()
+    stand = {"afbeelding": {"naam": naam, "s": 40, "x": 50, "y": -50}}
+    venster.apply_command({"seq": 6, "video": "a1.mp4", "overlay": stand})
+    assert geladen_n() == n                                         # de film loopt gewoon door
+    (add,) = afb_cmds(venster, "overlay-add")
+    # ("overlay-add", nummer, x, y, adres, 0, "bgra", breedte, hoogte, bytes per regel)
+    assert add[5:7] == (0, "bgra") and add[7] > 0 and abs(add[7] - 2 * add[8]) <= 2     # de verhouding 2:1 blijft
+    assert add[2] == venster.afbeelding._w - add[7] and add[3] == 0  # rechtsboven, precies tegen de rand
+    ov = venster.status_snapshot()["overlay"]
+    assert ov["afbeelding"] == {"naam": naam, "s": 40, "x": 50, "y": -50}
+    assert ov["afbeelding_staat"] == {"toestand": "toont", "fout": ""}
+    assert ov["rects"]["afbeelding"]["y"] == 0.0 and "preview" in ov and not ov["aan"]
+    # een andere film: mpv krijgt de afbeelding opnieuw, en hij is tussendoor niet weggehaald
+    venster.apply_command({"seq": 7, "video": "a2.mp4", "overlay": stand})
+    QApplication.instance().processEvents()
+    assert len(afb_cmds(venster, "overlay-add")) == 2 and afb_cmds(venster, "overlay-remove") == []
+    # de tekst erbij aan: de afbeelding blijft, de tekst komt in de laag erboven (nummer 1)
+    venster.apply_command({"seq": 8, "video": "a2.mp4", "overlay": {**stand, "aan": True, "eigen_tekst": "Welkom"}})
+    assert any(c[0] == "overlay-add" and c[1] == 1 for c in mpv.cmds) and afb_cmds(venster, "overlay-remove") == []
+    assert set(venster.status_snapshot()["overlay"]["rects"]) == {"eigen", "afbeelding"}
+    # weghalen op het paneel
+    venster.apply_command({"seq": 9, "video": "a2.mp4", "overlay": {"aan": True, "eigen_tekst": "Welkom"}})
+    assert len(afb_cmds(venster, "overlay-remove")) == 1
+    ov = venster.status_snapshot()["overlay"]
+    assert ov["afbeelding"]["naam"] == "" and ov["afbeelding_staat"]["toestand"] == "" and set(ov["rects"]) == {"eigen"}
+
+
+def test_de_afbeelding_komt_terug_na_een_herstart_en_gaat_weg_bij_het_instellingenvenster(venster, tmp_path: Path, monkeypatch) -> None:
+    from cineplayer.config import State
+    naam = nep_afbeelding(venster, tmp_path)
+    venster.state.overlay = State.load().overlay | {"afbeelding": {"naam": naam, "s": 100, "x": 0, "y": 0}}
+    venster.state.save()
+    assert State.load().overlay["afbeelding"] == {"naam": naam, "s": 100, "x": 0, "y": 0}      # bewaard in state.json
+    venster._after_show()                                           # zo begint de speler na een herstart
+    assert len(afb_cmds(venster, "overlay-add")) == 1
+    assert venster.status_snapshot()["overlay"]["afbeelding_staat"]["toestand"] == "toont"
+    monkeypatch.setattr(venster, "_show_player", lambda: None)
+    venster.open_settings()
+    QApplication.instance().processEvents()
+    assert len(afb_cmds(venster, "overlay-remove")) == 1
+    assert venster.status_snapshot()["overlay"]["afbeelding_staat"]["toestand"] == "klaar"
+    venster.resume_player()
+    assert len(afb_cmds(venster, "overlay-add")) == 2

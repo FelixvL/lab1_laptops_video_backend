@@ -11,6 +11,8 @@ CinePlayer — PlayerController: alles rond libmpv, zonder widgets.
   `play(adres)`; mpv's ingebouwde ytdl-hook zoekt er met yt-dlp de video bij.
 - `set_overlay(QImage)` legt een beeldlaag (BGRA, premultiplied) over het beeld via
   mpv's overlay-add; None haalt hem weg. Na een nieuwe `play()` wordt hij opnieuw gezet.
+- `set_afbeelding(QImage, x, y)` legt er een tweede laag onder: de afbeelding van het paneel
+  (afbeelding_laag.py), alleen zo groot als de afbeelding zelf, op zijn plek op het scherm.
 - geen OSD, geen OSC, geen toetsbindingen: puur beeld en geluid
 """
 
@@ -24,7 +26,8 @@ from PyQt6.QtCore import QObject, QTimer, pyqtSignal
 _log = logging.getLogger("cineplayer.mpv")
 
 POLL_MS = 500
-OVERLAY_ID = 1
+OVERLAY_ID = 1          # de tekstlaag (en de laag van de spotlight)
+AFBEELDING_ID = 0       # de afbeelding van het paneel: mpv tekent een lager nummer eerst, dus onder de tekst
 
 
 class PlayerController(QObject):
@@ -55,6 +58,9 @@ class PlayerController(QObject):
         self._attached = False
         self._overlay = None            # QImage die mpv in gebruik heeft (moet in leven blijven)
         self._overlay_vorige = None     # de vorige, tot mpv zeker de nieuwe heeft
+        self._afb = None                # de afbeelding die mpv in gebruik heeft (QImage, moet ook in leven blijven)
+        self._afb_vorige = None
+        self._afb_xy = (0, 0)
         self._poll = QTimer(self)
         self._poll.setInterval(POLL_MS)
         self._poll.timeout.connect(self._tick)
@@ -93,6 +99,8 @@ class PlayerController(QObject):
         self.file_loaded.emit(path)
         if self._overlay is not None:
             self._overlay_add(self._overlay)
+        if self._afb is not None:
+            self._afb_add()
         return True
 
     def play_list(self, paths: list[str], index: int = 0, start: float = 0.0) -> bool:
@@ -123,6 +131,8 @@ class PlayerController(QObject):
         self.file_loaded.emit(order[0])
         if self._overlay is not None:
             self._overlay_add(self._overlay)
+        if self._afb is not None:
+            self._afb_add()
         return True
 
     def list_index(self) -> int:
@@ -253,6 +263,31 @@ class PlayerController(QObject):
                              image.width(), image.height(), image.bytesPerLine())
         except Exception as e:  # noqa: BLE001
             _log.warning("overlay-add: %s", e)
+
+    def set_afbeelding(self, image, x: int = 0, y: int = 0) -> None:
+        """De afbeelding van het paneel over de video, linksboven op (x, y) in pixels van het videovenster.
+        Het beeld is zo groot als de afbeelding zelf (QImage ARGB32_Premultiplied); None haalt hem weg."""
+        from PyQt6.QtGui import QImage
+        if image is None:
+            if self._afb is not None:
+                self._afb_vorige, self._afb = self._afb, None
+                try:
+                    self.mpv.command("overlay-remove", AFBEELDING_ID)
+                except Exception as e:  # noqa: BLE001
+                    _log.warning("overlay-remove (afbeelding): %s", e)
+            return
+        if image.format() != QImage.Format.Format_ARGB32_Premultiplied:
+            image = image.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
+        self._afb_vorige, self._afb, self._afb_xy = self._afb, image, (int(x), int(y))
+        self._afb_add()
+
+    def _afb_add(self) -> None:
+        image, (x, y) = self._afb, self._afb_xy
+        try:
+            self.mpv.command("overlay-add", AFBEELDING_ID, x, y, f"&{int(image.constBits())}", 0, "bgra",
+                             image.width(), image.height(), image.bytesPerLine())
+        except Exception as e:  # noqa: BLE001
+            _log.warning("overlay-add (afbeelding): %s", e)
 
     # ── tempo en geluid (voor de spotlight) ─────────────────────────────
     def set_speed(self, tempo: float) -> None:

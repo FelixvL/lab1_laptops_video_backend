@@ -26,6 +26,10 @@ Voor het uitlijnen op het paneel stuurt de status na elke hertekening een
 miniatuur mee (JPEG, base64) plus de vakken van geheel/titel/lijst, zodat je op
 het paneel ziet wat er op het scherm staat en erop kunt tikken. Dat werkt ook als de
 laag bij 'af en toe' op dat moment niet in beeld is.
+
+De afbeelding over de film is een eigen laag (afbeelding_laag.py) die niets met de stand van de tekst
+te maken heeft. Hij staat wel in dezelfde miniatuur (onder de tekst), met zijn vak als `rects.afbeelding`,
+ook als de tekst uit staat. Verandert alleen de afbeelding, dan wordt de tekst niet opnieuw getekend.
 """
 
 from __future__ import annotations
@@ -76,6 +80,7 @@ class Tekstlaag(QObject):
         self.aantal = 0
         self.rects: dict = {}
         self._eigen_schaal = 1.0                # eigen tekst: 1 = op de gevraagde grootte, lager = verkleind om te passen
+        self.afbeelding = None                  # de Afbeeldinglaag (het hoofdvenster zet hem hier): voor miniatuur en status
         self._preview_b64 = ""
         self._preview_at = 0.0
         self._actief = False
@@ -120,6 +125,10 @@ class Tekstlaag(QObject):
     def configure(self, instellingen: dict) -> None:
         instellingen = parse_overlay(instellingen, self.basis_uitlijning)
         if instellingen == self.instellingen:
+            return
+        zonder = lambda d: {k: v for k, v in d.items() if k != "afbeelding"}   # noqa: E731
+        if zonder(instellingen) == zonder(self.instellingen):
+            self.instellingen = instellingen    # alleen de afbeelding is anders: dat regelt zijn eigen laag
             return
         was_af_en_toe = self.af_en_toe
         ander_ritme = instellingen["ritme"] != self.instellingen.get("ritme")
@@ -252,6 +261,7 @@ class Tekstlaag(QObject):
         if not (self.aan and self._actief and self._w > 0):
             self._laag = None
             self._zet(0.0)
+            self._maak_preview(None)            # staat er een afbeelding, dan die alleen
             return
         self._minuut = datetime.now().strftime("%H:%M")
         t = time.perf_counter()
@@ -264,6 +274,7 @@ class Tekstlaag(QObject):
             self._laag = None
             self.rects = {}
             self._zet(0.0)
+            self._maak_preview(None)
             return
         else:
             lijst = stel_lijst_samen(self.dagen, modus=self.instellingen["modus"], nu=self._minuut,
@@ -276,16 +287,29 @@ class Tekstlaag(QObject):
         self._maak_preview(uit.image)
         _log.debug("tekstlaag getekend %dx%d in %.0f ms", self._w, self._h, (time.perf_counter() - t) * 1000)
 
-    def _maak_preview(self, image: QImage) -> None:
-        """Miniatuur voor het paneel: de laag op een grijze achtergrond, als JPEG in base64."""
+    def _afbeelding_in_beeld(self) -> bool:
+        return self.afbeelding is not None and self.afbeelding.rect is not None
+
+    def afbeelding_veranderd(self) -> None:
+        """De afbeelding is erbij gekomen, weg of verplaatst: een nieuwe miniatuur (de tekst blijft zoals hij is)."""
+        self._maak_preview(self._laag)
+
+    def _maak_preview(self, image: QImage | None) -> None:
+        """Miniatuur voor het paneel: een grijze achtergrond, daarop de afbeelding en daarop de tekstlaag,
+        als JPEG in base64. Zonder tekstlaag (None) alleen de afbeelding; is die er ook niet, dan niets."""
+        if image is None and not self._afbeelding_in_beeld():
+            return
         try:
-            h = max(1, round(PREVIEW_W * image.height() / max(1, image.width())))
-            klein = image.scaled(PREVIEW_W, h, Qt.AspectRatioMode.IgnoreAspectRatio,
-                                 Qt.TransformationMode.SmoothTransformation)
-            mini = QImage(klein.size(), QImage.Format.Format_RGB32)
+            bw, bh = (image.width(), image.height()) if image is not None else (self._w, self._h)
+            h = max(1, round(PREVIEW_W * bh / max(1, bw)))
+            mini = QImage(PREVIEW_W, h, QImage.Format.Format_RGB32)
             mini.fill(QColor(96, 104, 112))
             p = QPainter(mini)
-            p.drawImage(0, 0, klein)
+            if self._afbeelding_in_beeld():
+                self.afbeelding.teken_in(p, PREVIEW_W, h)
+            if image is not None:
+                p.drawImage(0, 0, image.scaled(PREVIEW_W, h, Qt.AspectRatioMode.IgnoreAspectRatio,
+                                               Qt.TransformationMode.SmoothTransformation))
             p.end()
             buf = QBuffer()
             buf.open(QIODevice.OpenModeFlag.WriteOnly)
@@ -310,11 +334,16 @@ class Tekstlaag(QObject):
               "klaar": klaar,                       # is de laag getekend (dan kloppen rects en miniatuur)
               "fase": self._fase if ritme_loopt else "",
               "fase_rest": int(round(self._fase_rest)) if ritme_loopt else 0,
-              "rects": self.rects if klaar else {},
+              "rects": dict(self.rects) if klaar else {},
               "preview_at": int(self._preview_at)}
         if self.eigen_tekst and klaar:
             # 100 = op de gevraagde grootte; lager = zoveel procent ervan, omdat hij anders niet op het scherm past
             st["eigen_schaal"] = int(round(self._eigen_schaal * 100))
-        if klaar and self._preview_b64 and time.time() - self._preview_at < PREVIEW_FRESH_S:
+        afb = self._afbeelding_in_beeld()
+        if self.afbeelding is not None:
+            st["afbeelding_staat"] = self.afbeelding.status()   # ophalen / klaar / toont / fout, met de reden
+            if afb:
+                st["rects"]["afbeelding"] = self.afbeelding.rect
+        if (klaar or afb) and self._preview_b64 and time.time() - self._preview_at < PREVIEW_FRESH_S:
             st["preview"] = self._preview_b64
         return st

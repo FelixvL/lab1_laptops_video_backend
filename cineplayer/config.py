@@ -17,6 +17,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .afbeelding import naam_ok
 from .ritme import VERBORGEN_S, ZICHTBAAR_S
 
 _log = logging.getLogger("cineplayer.config")
@@ -57,11 +58,14 @@ EIGEN_S = (20, 400)              # grootte van het geheel
 EIGEN_REGEL_S = (30, 300)        # grootte van één regel ten opzichte van het geheel
 DEFAULT_EIGEN_OPMAAK: dict[str, Any] = {"s": 100, "x": 0, "y": 0, "lijn": "midden", "kleur": "#ffffff",
                                         "letter": "dik", "regels": []}
+AFBEELDING_S = (5, 100)          # grootte van de afbeelding: procent van het scherm (100 = zo groot als past)
+DEFAULT_AFBEELDING: dict[str, Any] = {"naam": "", "s": 40, "x": 0, "y": 0}
 DEFAULT_OVERLAY: dict[str, Any] = {"aan": False, "af_en_toe": False, "ritme": dict(DEFAULT_RITME),
                                    "modus": "highlight", "geschiedenis": 30,
                                    "uitlijning": {k: dict(v) for k, v in DEFAULT_UITLIJNING.items()},
                                    "eigen_tekst": "",
-                                   "eigen_opmaak": {**DEFAULT_EIGEN_OPMAAK, "regels": []}}
+                                   "eigen_opmaak": {**DEFAULT_EIGEN_OPMAAK, "regels": []},
+                                   "afbeelding": dict(DEFAULT_AFBEELDING)}
 
 
 def uitlijning_van(v: Any, basis: dict[str, dict[str, float]] | None = None) -> dict[str, dict[str, float]]:
@@ -146,6 +150,18 @@ def eigen_opmaak_van(v: Any) -> dict[str, Any]:
     return uit
 
 
+def afbeelding_van(v: Any) -> dict[str, Any]:
+    """De afbeelding over de film netjes maken zoals clean_afbeelding() in php/lib.php. `naam` is het bestand op
+    het paneel (16 tekens van het controlegetal plus de extensie; leeg = geen afbeelding, en alles wat geen
+    naam is ook), `s` de grootte in procent van het scherm, `x` en `y` de plek binnen de vrije ruimte."""
+    d = v if isinstance(v, dict) else {}
+    naam = d.get("naam")
+    return {"naam": naam if naam_ok(naam) else "",
+            "s": _getal(d.get("s"), *AFBEELDING_S, DEFAULT_AFBEELDING["s"]),
+            "x": _getal(d.get("x"), -50, 50, 0),
+            "y": _getal(d.get("y"), -50, 50, 0)}
+
+
 def parse_overlay(v: Any, basis_uitlijning: dict[str, dict[str, float]] | None = None) -> dict[str, Any]:
     """Tekstlaag-instellingen uit command.json/state.json netjes maken (onbekend = standaard)."""
     d = v if isinstance(v, dict) else {}
@@ -162,7 +178,9 @@ def parse_overlay(v: Any, basis_uitlijning: dict[str, dict[str, float]] | None =
             "geschiedenis": geschiedenis,
             "uitlijning": uitlijning_van(d.get("uitlijning"), basis_uitlijning),
             "eigen_tekst": eigen_tekst_van(d.get("eigen_tekst")),
-            "eigen_opmaak": eigen_opmaak_van(d.get("eigen_opmaak"))}
+            "eigen_opmaak": eigen_opmaak_van(d.get("eigen_opmaak")),
+            # een afbeelding over de film, los van de stand van de tekst (afbeelding_laag.py)
+            "afbeelding": afbeelding_van(d.get("afbeelding"))}
 
 
 def _read_json(path: Path) -> dict[str, Any]:

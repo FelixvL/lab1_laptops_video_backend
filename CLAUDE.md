@@ -156,6 +156,16 @@ de lobby-website.
   de laptop hem kleiner en zegt het paneel op hoeveel procent. Naast de opmaak staat een miniatuur van
   wat de laptop toont. Elke klik gaat direct naar de laptop; ben je nog aan het typen, dan gaat de
   opmaak mee met Tonen.
+- **Afbeelding over de video** (8 december): op het paneel, in de kaart "Afbeelding over de video" (boven
+  Uitlijnen), upload je een afbeelding: PNG, JPG, GIF of WebP, hooguit 8 MB. Hij staat dan meteen over de film
+  op de gekozen laptop. **Een PNG met doorzichtige delen blijft doorzichtig**: daar zie je de film doorheen. De
+  afbeelding staat **los van de tekst**: hij blijft staan als de tekst uit is of bij 'af en toe' even weg is,
+  en de tekst komt eroverheen. **Verplaatsen en vergroten** doe je in de kaart Uitlijnen: de afbeelding is daar
+  een element (met een vak in de miniatuur), met dezelfde pijltjes, − en + en Standaard, de negen vaste plekken
+  en een knop Schermvullend. Elke geüploade afbeelding blijft in een lijst staan (voor alle laptops) om later
+  te **kiezen** (Tonen); met het kruisje haal je hem uit de lijst, wat geweigerd wordt zolang hij nog op een
+  laptop aan staat. Hij staat ook over YouTube, niet tijdens een spotlight, en komt terug na een herstart van
+  de speler. Een bewegende GIF staat stil.
 - **YouTube als achtergrond** (8 december): op het paneel, in de kaart "YouTube als achtergrond" (boven de
   speellijsten), plak je een YouTube-link en klik je Afspelen. De laptop speelt die video dan in plaats van de
   films, **in een lus**, tot je Stoppen klikt of een film of speellijst kiest. De tekst over de video werkt er
@@ -193,6 +203,9 @@ Alles is JSON. De server bewaart per speler `data/players/<id>/command.json`, `s
 
 **Speler naar server**, elke `poll_seconds`:
 `POST api.php?action=poll`, header `X-Api-Key`, body = de status. Antwoord: `{ok, command, server_time}`.
+En als de opdracht een afbeelding noemt die nog niet op de laptop staat:
+`GET api.php?action=afbeelding_bestand&naam=<naam>`, header `X-Api-Key`. Antwoord: het bestand zelf (404 als
+het er niet meer is).
 
 Status (zie `KioskWindow.status_snapshot`):
 
@@ -204,7 +217,7 @@ Status (zie `KioskWindow.status_snapshot`):
 | `playlists` | lijst `{name, count, missing}` van de speellijsten op deze laptop |
 | `videos` | alle films in de videomap, relatieve paden met `/` |
 | `position`, `duration`, `paused` | voortgang in seconden |
-| `overlay` | stand van de tekstlaag (`aan`, `af_en_toe`, `modus`, …), plus `programma` (ok/fout/laden), `films`, `titel`, `zichtbaar` (staat er nu tekst op het scherm), `klaar` (laag getekend: `rects` en miniatuur kloppen), `fase` en `fase_rest` (alleen bij 'af en toe': verborgen/in/zichtbaar/uit en de seconden tot de volgende fase), `rects` (vakken van `geheel`, `titel`, `lijst`; bij een eigen tekst alleen `eigen`), `preview_at`, en soms `preview` (JPEG in base64). Bij een eigen tekst ook `eigen_schaal`: 100 = op de gevraagde grootte, lager = zoveel procent ervan omdat hij anders niet past |
+| `overlay` | stand van de tekstlaag (`aan`, `af_en_toe`, `modus`, …), plus `programma` (ok/fout/laden), `films`, `titel`, `zichtbaar` (staat er nu tekst op het scherm), `klaar` (laag getekend: `rects` en miniatuur kloppen), `fase` en `fase_rest` (alleen bij 'af en toe': verborgen/in/zichtbaar/uit en de seconden tot de volgende fase), `rects` (vakken van `geheel`, `titel`, `lijst`; bij een eigen tekst alleen `eigen`), `preview_at`, en soms `preview` (JPEG in base64). Bij een eigen tekst ook `eigen_schaal`: 100 = op de gevraagde grootte, lager = zoveel procent ervan omdat hij anders niet past. Voor de afbeelding over de video: `afbeelding` (`{naam, s, x, y}` zoals de laptop hem heeft; zo ziet het paneel dat deze speler afbeeldingen kent, een speler van ervoor laat het veld weg), `afbeelding_staat` (`{toestand, fout}`: toestand leeg, `ophalen`, `klaar` (op de laptop, nu niet in beeld), `toont` of `fout`) en `rects.afbeelding` als hij in beeld staat. De miniatuur bevat ook de afbeelding (onder de tekst) en komt ook mee als de tekst uit staat maar er een afbeelding is; `klaar` gaat alleen over de tekst |
 | `settings_open` | true als het instellingenvenster open staat |
 | `spotlight` | `{actief, titel, scene, positie, duur, voorstelling, films}`: `actief` is de naam van de spotlight die speelt (of null), `scene` de scène van nu, `positie` en `duur` de plek in de lus (seconden), `voorstelling` de regel met de eerstvolgende voorstelling, `films` de spotlights op deze laptop als `{naam, titel}`. Tijdens een spotlight is `video` null en zijn `position` en `duration` die van de lus |
 | `youtube` | `{kan, wens, speelt, titel, toestand, fout}`: `kan` is altijd true (zo ziet het paneel dat deze speler YouTube kent; een speler van ervoor laat het veld weg), `wens` het nummer van de gevraagde video (of null), `speelt` het nummer als hij echt speelt, `titel` de titel volgens YouTube, `toestand` leeg, `zoeken`, `ophalen` (yt-dlp wordt opgehaald), `klaar` (gevonden, begint zo), `speelt`, `fout` (lukt niet, probeert het opnieuw) of `opgegeven` (drie keer afspelen mislukt, wacht op een nieuwe klik), `fout` de reden. Speelt YouTube, dan is `video` null en zijn `position` en `duration` die van de YouTube-video |
@@ -227,6 +240,7 @@ Opdracht (zie `KioskWindow.apply_command`):
     "aan": true, "af_en_toe": false, "ritme": {"tekst": 30, "schoon": 30}, "modus": "highlight", "geschiedenis": 30,
     "eigen_tekst": "",
     "eigen_opmaak": {"s": 100, "x": 0, "y": 0, "lijn": "midden", "kleur": "#ffffff", "letter": "dik", "regels": []},
+    "afbeelding": {"naam": "", "s": 40, "x": 0, "y": 0},
     "uitlijning": {"geheel": {"x": 0, "y": 7, "s": 95}, "titel": {"x": 0, "y": 3, "s": 60}, "lijst": {"x": 1, "y": 0, "s": 55}}
   }
 }
@@ -272,6 +286,19 @@ Opdracht (zie `KioskWindow.apply_command`):
   ervoor laat het veld weg en toont de tekst wit in het midden (het paneel zegt dat dan). Een paneel
   van ervoor stuurt het veld niet: dan geldt de standaard hierboven.
 
+- `afbeelding` (in `overlay`): een afbeelding over de film, los van `aan` en `af_en_toe`. `naam` = het bestand
+  op het paneel, of leeg voor geen afbeelding. Een naam is altijd de eerste 16 tekens van het controlegetal
+  (SHA-256) van de inhoud plus de soort: `^[0-9a-f]{16}\.(png|jpg|gif|webp)$`. **De laptop krijgt nooit een
+  adres of een pad**: hij haalt `naam` op bij zijn eigen paneel (`action=afbeelding_bestand`), controleert dat
+  de inhoud bij de naam hoort en bewaart het bestand in `afbeeldingen/`; al het andere negeert hij. `s` = hoe
+  groot, in procent van het scherm (5..100): de afbeelding past binnen dat deel van de breedte én van de
+  hoogte, de verhouding blijft, 100 = zo groot als op het scherm past. `x`, `y` = de plek binnen de vrije
+  ruimte, net als bij `eigen_opmaak` (-50 = tegen de linker- of bovenrand, 0 = midden, 50 = tegen de rechter-
+  of onderrand). Het paneel stuurt `afbeelding` bij `cmd: overlay`; alleen de meegestuurde velden veranderen.
+  Een naam die geen naam is, een afbeelding die niet op het paneel staat of iets dat geen getal is wordt
+  geweigerd; een getal buiten de grenzen wordt de grens. Een speler van ervoor kent het veld niet en toont
+  niets (het paneel zegt dat dan); een paneel van ervoor stuurt het veld niet: dan is er geen afbeelding.
+
 - `spotlight`: de naam van een map in `spotlight/` op de laptop, of null. Staat er een naam, dan
   speelt de laptop die spotlight en niet `video` of `playlist`; bestaat hij op die laptop niet, dan
   speelt de film gewoon door en staat de fout in `status.error`. Het paneel stuurt `cmd: spotlight`
@@ -299,6 +326,16 @@ laptops, `data/youtube.json`, de nieuwste eerst, hooguit 40: is hij vol, dan wei
 `POST api.php?action=youtube` met `{csrf, weg: <nummer>}` haalt er een uit. `cmd: youtube` zet een nieuwe
 video zelf in de lijst; de titel vraagt de server aan YouTube (oEmbed), lukt dat niet dan toont het paneel
 de titel die de laptop meldt.
+`GET api.php?action=afbeeldingen` geeft de geüploade afbeeldingen `{lijst: [{naam, titel, b, h, bytes, at}],
+max_bytes}` (één lijst voor alle laptops, `data/afbeeldingen.json`, de bestanden in `data/afbeeldingen/`, de
+nieuwste eerst, hooguit 40: is hij vol, dan weigert de server een nieuwe); `POST api.php?action=afbeeldingen`
+met `{csrf, weg: <naam>}` haalt er een uit (geweigerd zolang hij in de opdracht van een laptop staat).
+`POST api.php?action=afbeelding_nieuw` neemt een upload aan: de inhoud van de aanvraag is het bestand zelf
+(geen formulier), het CSRF-token staat in de header `X-Csrf` en de bestandsnaam (alleen om te tonen) als
+%-code in `X-Titel`. De server kijkt naar de inhoud (PNG, JPG, GIF of WebP; hooguit 8 MB en 8000 pixels breed
+of hoog), niet naar de naam. Antwoord: `{nieuw: {naam, …}, lijst}`; dezelfde afbeelding nog eens uploaden geeft
+de regel die er al stond. `GET api.php?action=afbeelding_bestand&naam=` werkt ook met de sessie van het paneel
+(voor de plaatjes in de lijst).
 `player: "all"` werkt al voor `overlay` en `uitlijnen`; er is nog geen knop voor.
 
 **Tabblad Lobby** (ook sessie plus CSRF): `GET api.php?action=lobby` geeft de instellingen en keuzes
@@ -341,6 +378,8 @@ cineplayer/
   spotlight_laag.py      spotlight afspelen: stuurt mpv (springen, tempo, geluid) en zet de laag erin
   youtube.py             YouTube zonder Qt: nummer uit een link, yt-dlp ophalen (met controlegetal), de video opzoeken
   youtube_speler.py      YouTube afspelen: opzoeken in een eigen draad, starten, de lus bewaken, terugvallen op de films
+  afbeelding.py          afbeelding over de film zonder Qt: de naam controleren, ophalen bij het paneel, de plek uitrekenen
+  afbeelding_laag.py     afbeelding over de film: ophalen in een eigen draad, inlezen, op maat in mpv zetten (onder de tekst)
   main_window.py         KioskWindow: alles aan elkaar; opdrachten toepassen; status
   settings_window.py     het kleine instellingenvenster na het kruisje
 fonts/                   Bebas Neue en Unibody 8 Pro (van de lobby-website)
@@ -349,7 +388,8 @@ spotlight/<naam>/        één spotlight: film.json, poster, trailer.mp4 en even
 tools/dev_server.py      bootst api.php na op poort 8765, zonder login, meerdere spelers
 tests/                   pytest: library, config, verbinding, programma-logica, speellijsten, tekstlaag, ritme,
                          opdrachten, scherm, kioskvenster met nep-mpv (doorspelen, willekeurige start), spotlight,
-                         youtube (link herkennen, ophalen, opzoeken, de bewaker met een nep-klok)
+                         youtube (link herkennen, ophalen, opzoeken, de bewaker met een nep-klok),
+                         afbeelding (naam, plek, ophalen bij een nep-paneel, de laag met nep-mpv, de miniatuur)
 ```
 
 `spotlight/<naam>/film.json`: `titel`, `kop`, `regie`, `cast`, `tekst`, `feiten`, `citaten` (`tekst`,
@@ -363,7 +403,8 @@ daarbij `"soort": "evenement"`, `data` (`datum`, `tijd`, `tot`: het staat niet i
 Niet in git, per laptop: `settings.json` (kopieer `settings.example.json`), `state.json`,
 `player.log`, `programma-cache.json`, `playlists/`, de inhoud van `videos/`, `libmpv-2.dll`, de
 voorbeeldopnamen `spotlight/voorbeeld-*`, en de map `hulp/` (daar zet de speler zelf `yt-dlp.exe` neer,
-voor YouTube).
+voor YouTube), en de map `afbeeldingen/` (de afbeeldingen die de speler bij het paneel ophaalt; de nieuwste 20
+blijven staan).
 
 ## 6. Een laptop inrichten
 
@@ -487,6 +528,21 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
   komen; (4) de opmaak per regel hoort bij het regelnummer: een nieuwe tekst erft de opmaak van de
   vorige, Wissen haalt hem weg, "Opmaak terug naar standaard" zet alles terug; (5) een van de negen
   vaste plekken zet ook de regels links, in het midden of rechts.
+- **Afbeelding over de video** (8 december). De eigenaar: "ook wil ik een afbeelding kunnen plaatsen als
+  overlay. met als het een png is transpararantie". Meer zei hij er niet over; er is niets nagevraagd. Keuzes
+  van Claude, niet apart gevraagd: (1) de afbeelding is een **eigen laag, los van de stand van de tekst** (een
+  logo in de hoek wil je ook zien als de tekst uit is; wil je hem weg, dan haal je hem van het scherm); de
+  tekst komt eroverheen; (2) **uploaden op het paneel**, de laptop haalt het bestand zelf op: zo hoeft er op de
+  laptop niets met de hand gekopieerd (zijn eis: alleen `git pull` en uploaden); (3) grootte en plek zitten
+  **in de kaart Uitlijnen**, zoals hij dat bij de eigen tekst wilde, en werken hetzelfde: de plek is een deel
+  van de vrije ruimte, dus de afbeelding kan nooit van het scherm af; (4) de grootte is een deel van het
+  scherm (standaard 40 %), met een knop Schermvullend voor een kader of een beeldvullende plaat; (5) de
+  afbeeldingen zijn **één lijst voor alle laptops** (hooguit 40; vol = weigeren, nooit stil iets weggooien), en
+  uit de lijst halen wordt geweigerd zolang hij ergens aan staat; (6) tijdens een spotlight is hij niet te
+  zien (de spotlight tekent zijn eigen beeld); (7) een bewegende GIF staat stil: alleen het eerste beeld;
+  (8) wisselen van afbeelding houdt de plek en de grootte van de vorige. Niet gebouwd en niet gevraagd:
+  meerdere afbeeldingen tegelijk, de afbeelding laten meefaden met 'af en toe', doorzichtiger maken, en een
+  knop voor alle laptops tegelijk.
 - **YouTube als achtergrond, op de laptops** (8 december). De eigenaar: "ik wil ook een youtube link kunnen
   afspelen als achtergrond ... ik moet m wel kunnen kiezen. hij moet blijven loopen", met als voorbeeld een
   haardvuur van drie uur (`bFivPcgQARo`). Op de vraag waar: **"Op de laptops"** (niet het lobbyscherm). Op de
@@ -615,6 +671,33 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
 - **Ingebrande ondertitels en tekstkaarten in een trailer**: kies `sfeer`-stukken zonder, want onder
   een kaart staat zo'n ondertitel dwars door de tekst. Een stuk begint precies op de opgegeven
   seconde: een tekstkaart die 0,1 s eerder eindigt, zie je nog net.
+- **Twee lagen in mpv**: de tekst (en de spotlight) is laag 1 en zo groot als het hele beeld; de afbeelding
+  is laag 0, alleen zo groot als de afbeelding zelf, met zijn plek als x en y van `overlay-add`
+  (`PlayerController.set_afbeelding`). mpv tekent de lagen op volgorde van nummer (zo staat het in zijn
+  broncode, `recreate_overlays` in `player/command.c`; in de handleiding staat het niet), dus de tekst komt
+  boven de afbeelding. Ook deze `QImage` moet blijven leven en wordt na elke `play` en `play_list` opnieuw gezet.
+- **De afbeelding mag niet knipperen bij een andere film**: `_apply_state` zet eerst alles uit en daarna weer
+  aan. `Afbeeldinglaag.set_actief(False)` haalt de afbeelding daarom pas een tel later weg (een wekker van
+  0 ms); wordt hij intussen weer aangezet, dan gebeurt er niets.
+- **Alleen de afbeelding anders = de tekst niet opnieuw tekenen**: `Tekstlaag.configure` vergelijkt de
+  instellingen zonder `afbeelding`. De miniatuur wordt wel opnieuw gemaakt (`afbeelding_veranderd`): grijs,
+  daarop de afbeelding, daarop de tekstlaag. Staat de tekst uit, dan is `klaar` onwaar maar gaat de miniatuur
+  toch mee zolang er een afbeelding in beeld is; het paneel kijkt daarvoor naar `rects.afbeelding`.
+- **De naam van een afbeelding is zijn controlegetal**: dezelfde naam is altijd dezelfde inhoud. Daarom mag
+  de laptop bewaren wat hij heeft, mag de browser de plaatjes voor altijd bewaren (`immutable`), en kan de
+  server op een bestaande naam nooit een ander bestand neerzetten zonder dat de laptop het merkt.
+- **Uploaden is de inhoud van de aanvraag, geen formulier**: dan telt alleen `post_max_size` van de server
+  (meestal 8 MB of meer) en niet `upload_max_filesize` (vaak 2 MB). Is het bestand groter dan
+  `post_max_size`, dan gooit PHP de inhoud weg vóór het script begint (en met `display_errors` aan, zoals bij
+  `php -S`, komt er dan geen geldig antwoord meer). Het paneel kijkt daarom eerst zelf naar de grootte, met
+  de grens die de server opgeeft (`afbeelding_max_bytes()`).
+- **`action=afbeelding_bestand` staat in `api.php` vóór de inlogcontrole**, omdat de laptop geen sessie
+  heeft: eerst de API-sleutel, anders de sessie (en die meteen weer sluiten, anders wachten de plaatjes van
+  de lijst op elkaar).
+- **Grote afbeeldingen**: Qt leest niets in dat meer dan 256 MB geheugen vraagt; daarom weigert het paneel
+  meer dan 8000 pixels breed of hoog. Wat groter is dan 3840 pixels verkleint de laptop bij het inlezen.
+- **Afbeeldingen van buiten**: de bestandsnaam van een upload is tekst van buiten (in `index.php` met
+  `JSON_HEX_TAG` de pagina in en altijd door `esc()`), en SVG wordt niet aangenomen (daar kan script in zitten).
 
 ## 10. Wat er nog ligt
 
@@ -643,8 +726,8 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
    in `/lab-1/lobby-video/`. Op 4 december kwam het nieuwe bestand `lichtkrant.php` erbij, en de
    eigen tekst en de spotlight (`index.php`, `api.php`, `lib.php`; de opdracht moet dan ook het veld
    `spotlight` bevatten). Op 8 december de opmaak van de eigen tekst (weer `index.php`, `api.php`,
-   `lib.php`), en dezelfde dag YouTube (weer die drie). Controleer met curl of alles op de hosting staat: de opdracht moet de
-   velden `playlist`, `skip`, `youtube`, `overlay.af_en_toe`, `overlay.ritme`, `overlay.eigen_tekst`, `overlay.eigen_opmaak` en `seek.naar` bevatten, en
+   `lib.php`), en dezelfde dag YouTube en de afbeelding over de video (weer die drie; de map `data/afbeeldingen/` maakt het paneel zelf). Controleer met curl of alles op de hosting staat: de opdracht moet de
+   velden `playlist`, `skip`, `youtube`, `overlay.af_en_toe`, `overlay.ritme`, `overlay.eigen_tekst`, `overlay.eigen_opmaak`, `overlay.afbeelding` en `seek.naar` bevatten, en
    `https://0111.nl/lab-1/lobby-video/beheer.php` moet doorsturen (302) naar het paneel. Speler
    en paneel van verschillende versies werken samen (hoofdstuk 4); alleen 'af en toe' en springen
    naar een tijd doen dan gewoon aan of niets, en een oude speler toont bij een eigen tekst gewoon
@@ -670,6 +753,13 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
    in echte mpv gezien**, dus op een laptop te testen: of de libmpv daar de ytdl-hook heeft en YouTube
    afspeelt; of Windows Defender `yt-dlp.exe` laat staan; of 1080p van YouTube soepel loopt zonder
    hardware-decoderen; of de lus naadloos is (knop "10 s voor het einde"); en het verse adres na 4,5 uur.
+   En de **afbeelding over de video** (8 december): getest met nep-mpv, en het paneel (een kopie, met
+   `php -S`) met een nep-laptop die de echte code van de speler gebruikt: uploaden, ophalen met de sleutel,
+   plek en grootte, de miniatuur, een PNG en een WebP met doorzichtigheid (nagetekend op een nagemaakt
+   filmbeeld). **Nog niet in echte mpv gezien**, dus op een laptop te testen: of de afbeelding goed over de
+   film staat en de tekst erboven komt (twee lagen in mpv); of hij op de goede plek staat op een scherm met
+   Windows-schaling (125 of 150 %); of hij blijft staan zonder knipperen als de volgende film begint; en of
+   het uploaden op de echte hosting werkt (daar is niets naartoe gestuurd: het is productie).
 10. **Spotlight met alleen een naam** (gevraagd als vraag, niet als opdracht, 4 december). Nu vult
    iemand de map met de hand. De filmpagina op lab-1.nl heeft alles behalve het trailerbestand en
    perscitaten: titel, poster, cast, regie, feiten, tekst en het YouTube-nummer van de trailer; een
