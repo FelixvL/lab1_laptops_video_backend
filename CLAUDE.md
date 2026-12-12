@@ -2,7 +2,7 @@
 
 Dit bestand reist mee met de repository, zodat een Claude op een andere computer na een clone
 meteen weet wat de bedoeling is, wat er besproken en besloten is, en wat er nog ligt.
-Houd het bij: zie "Dit bestand bijhouden" onderaan. Laatst bijgewerkt: 8 december 2026.
+Houd het bij: zie "Dit bestand bijhouden" onderaan. Laatst bijgewerkt: 12 december 2026.
 
 ## 1. Wat dit is
 
@@ -36,7 +36,7 @@ de lobby-website.
   met de eigen `config.php` van lobby-video; het lobbyscherm haalt dat elke 2 seconden op.
 - **Derde tabblad: Lichtkranten** (4 december). Er zijn **6 lichtkranten** (balken; eerst dacht hij 8, op 4 december gecorrigeerd; het aantal is
   één getal: `LICHTKRANT_AANTAL` in `lib.php`), elk één rij van een
-  vast aantal tekens (standaard 50, instelbaar 10..200, knoppen 48/50/52), met liniaal en teller,
+  vast aantal tekens (standaard 50, instelbaar 10..200, knoppen 37/48/50/52; 37 is wat er met de puntjesletter op volle grootte in het gifje past), met liniaal en teller,
   **3 naast 3** (1-3 links, 4-6 rechts). Achter elke balk een **kruisje** dat die balk leegmaakt (tekst en
   films). Eerst wilde hij geen kruisjes, later (4 december) wel, om de inhoud te wissen. Daaronder, over de volle
   breedte, de **films van vandaag en morgen** uit `lab-1.nl/list2` (het paneel haalt ze zelf op,
@@ -56,7 +56,8 @@ de lobby-website.
   past een film of passen twee films niet (ook niet met 3 spaties tussen tijd en titel), dan toont het paneel eerst
   een venster met hoe de lichtkrant er ingekort (met …) uit zou zien, plus de volledige titels, en
   gaat het er pas op na "Zo goedkeuren". Dat geldt voor een klik op een film, voor "Volgende 6 films"
-  en voor het smaller maken van de rijen (annuleren laat de breedte zoals hij was). Bij het openen
+  en voor het smaller maken van de rijen (annuleren laat de breedte zoals hij was), en sinds 12 december ook voor een
+  ander lettertype en voor grotere letters (annuleren laat lettertype en grootte zoals ze waren). Bij het openen
   van het tabblad worden gekoppelde rijen alleen opnieuw opgemaakt als er niets ingekort hoeft. "Volgende 6 films → 1–6"
   verdeelt de eerstvolgende zes films (eerst vandaag, dan morgen). Boven de films een zoekbalk die
   bij elke toets filtert, op titel en tijd (niet op zaal: die heten allemaal "Cinema", dan geeft
@@ -70,8 +71,145 @@ de lobby-website.
   `execCommand('copy')`), niet wat er op het scherm staat. Op het scherm staat de regel per
   lichtkrant afgebroken (`white-space: break-spaces`, vak precies `tekens` breed), zodat je hem kunt
   nalezen. Ook zelf selecteren en kopiëren geeft de echte regel. De pagina haalt elke 3 seconden de
-  nieuwste stand op; niet ingelogd stuurt hij door naar het tabblad. Nog onbekend: wat een lichtkrant
-  technisch is (scherm met browser of echt LED-bord) en hoe de tekst erop komt.
+  nieuwste stand op; niet ingelogd stuurt hij door naar het tabblad.
+  **`lichtkrant_raw.php`** (11 december): dezelfde regel, maar **kaal en zonder inloggen**. Het antwoord is
+  alleen de regel: platte tekst, niets ervoor of erachter, geen regeleinde, geen HTML. De eigenaar: "dit mag
+  echt alleen rauw de regel tonen MET niks eromheen en buiten login op, dan vraag een ander programma het
+  op". Iedereen die het adres kent kan de regel dus lezen (alleen lezen, veranderen kan alleen in het
+  paneel); zo is het gevraagd. Zet er dus niets achter dat wel een login nodig heeft, en bouw er geen opmaak
+  omheen.
+  **`lichtkrant_gif.php`** (11 december): dezelfde tekst als **één lang GIF-plaatje**. De eigenaar: "we gaan
+  het ook met een gifje proberen / de tekst moet in een gifje van 264 bij 11 pixels / dat is 1 lichtkrant Het
+  moet 1 lange gif zijn van 6 lichtkranten lang". Dus **1584 bij 11 pixels**: de zes lichtkranten naast
+  elkaar, 1 links en 6 rechts, elk 264 breed met de tekst in het midden. Een lichtkrant is dus 264 bij 11
+  lampjes. **Zwarte letters op een witte achtergrond**: de eerste versie was wit op zwart (keuze van
+  Claude), daarop zei hij dezelfde dag "ik wil witte achtergrond en zwarte letters". Draai dat niet terug.
+  De rest zijn keuzes van Claude: (1) twee kleuren, geen grijs; (2) een **eigen puntjesletter** (zie
+  hieronder); (3) een teken dat de letter niet kent wordt een **blokje** (nooit stil weglaten); (4) een tekst
+  die niet past begint links en valt rechts buiten beeld (daar waarschuwt het paneel niet voor);
+  (5) **zonder inloggen**, net als de kale regel, omdat een ander programma het ophaalt.
+  **De letters vullen de hele hoogte** (11 december, 's avonds). De eerste letter was 4 pixels breed en 7
+  hoog (5 per teken, 52 tekens op een lichtkrant), met 2 rijen erboven voor een accent en 2 eronder voor een
+  staart. De eigenaar, met een schermafbeelding van het gifje: "ik wil niet dat de letters nog 1 pixel boven
+  en onder over hebben, alle pixels gebruiken", en toen Claude vroeg wat hij bedoelde: "je moet de verhouding
+  hetzelfde laten maar groter, [h]ij moet altijd alle 11 de ledjes inzetten, nu zijn de letters er maar 9 of
+  zo, terwij[l] de animatie alles pakt, dus de letters moeten altijd optimaal groot, maar dezelfde
+  verhouding". Nu is elk teken **6 breed en 11 hoog** (7 pixels per teken) en passen er nog **37 tekens** op
+  een lichtkrant. Ga niet terug naar een kleinere letter om meer tekst kwijt te kunnen zonder het hem te
+  vragen. (Sinds 12 december kiest hij de grootte zelf met − en +, zie hieronder; de volle grootte blijft de
+  stand zolang hij niets kiest.) Keuzes van Claude daarbij: hoofdletters en cijfers zijn 11 hoog, kleine letters 8 hoog en ze staan
+  onderaan; de staart van g, j, p, q en y zit binnen die 8 rijen (er is geen rij meer onder de regel); een
+  accent neemt de bovenste twee rijen en een hoofdletter met een accent is daarom 8 rijen hoog; tussen twee
+  tekens 1 pixel (met 2 zouden er 33 passen). In het paneel staat bij de breedte een knop **37**. Twee films
+  op één lichtkrant passen bij 37 bijna nooit zonder inkorten (samen blijven er 16 tekens voor de titels);
+  dat is aan de eigenaar gemeld, niet opgelost.
+  **Tien lettertypes** (11 december, nacht). De eigenaar: "ik wil uit lettertypes kunnen kiezen neem er 10
+  batavia moet erbij zitten". Op vragen van Claude: Batavia is "deze https://www.dafont.com/batavia-2.font";
+  kiezen doe je in het tabblad Lichtkranten (zoals de animatie); de andere negen: "de meest voorkomende, ook
+  die ene die we op laptops gebruiken en die goed op een lichtkrant zichtbaar zijn". In het tabblad staat nu
+  een rij knoppen **Lettertype**: *Puntjesletter (zoals het was)* (de eigen puntjesletter hierboven; die geldt
+  zolang niets gekozen is; de knop heette eerst *Lichtkrant*, maar dat las als een kopje, "Lettertype
+  Lichtkrant", en de eigenaar meldde: "het lettertype dat we hadden staat er niet als optie meer bij"; in de
+  gegevens heet hij nog `lichtkrant`), *Bebas Neue* en *Bebas Neue vet* (de letter van de laptops; alleen hoofdletters), *Arial*,
+  *Arial vet*, *Arial smal*, *Verdana*, *Times New Roman*, *Comic Sans* en *Batavia*. Eén klik, meteen
+  opgeslagen; het geldt voor het gifje. Elk lettertype is 11 lampjes hoog (een hoofdletter vult altijd de hele
+  hoogte), maar de tekens zijn niet meer even breed: hoeveel tekst er past verschilt per lettertype (een
+  gewone filmregel van 26 tekens is 134 lampjes in Bebas Neue en 189 in Batavia, van de 264). Daarom staat
+  onder de knoppen een **voorbeeld**: de zes lichtkranten met het echte gifje, vergroot, rood op zwart, en
+  erachter in rood "past niet in dit lettertype: N lampjes te breed, rechts valt weg" als een regel te breed
+  is. Keuzes van Claude, niet apart gevraagd: welke negen; dat voorbeeld; dat het tellen in tekens (de breedte
+  37/48/50/52, het venster "Zo goedkeuren") blijft zoals het was en dus niets weet van het lettertype (alleen
+  die rode melding; dat is op 12 december veranderd, zie hieronder); en dat de staart van g, j, p, q en y in de 11 rijen wordt gedrukt (er is geen rij onder
+  de regel). **Batavia** is van Kong Font en alleen gratis voor privégebruik; dat is de eigenaar gezegd en
+  hij koos "Ja, haal hem op" (hij regelt de licentie voor LAB-1). De gratis versie heeft **geen cijfers**: de
+  maker heeft de cijfers en `% & , .` vervangen door een waarschuwingsplaatje. Die tekens, de dubbele punt en
+  de letters met een accent die Batavia mist komen daarom uit Arial vet. Met het gekochte bestand kunnen de
+  echte cijfers erin (hoofdstuk 9).
+  **Lettergrootte met − en +, en passen in lampjes** (12 december). De eigenaar: "ik wil met een plus en min de
+  letters kleiner en groter maken, je lijkt niet meer naar of de tekst past goed te kijken sinds het pixels
+  zijn". In het tabblad staat nu onder de lettertypes een rij **Lettergrootte: − N +**. N is de hoogte van een
+  hoofdletter in lampjes: 11 (de hele lichtkrant; zo is het zolang niets gekozen is) tot 7. Eén klik, meteen
+  opgeslagen; het geldt voor het gifje. Een kleinere letter staat in het midden van de hoogte. Niet elk
+  lettertype heeft elke grootte: alleen de maten die vergroot bekeken leesbaar bleven (puntjesletter 11, 9 en 7;
+  Bebas Neue en Batavia 11 tot 8; Bebas Neue vet en Arial smal 11 tot 9; Arial, Arial vet en Verdana 11 tot 7;
+  Times New Roman en Comic Sans 11 tot 8). − en + stappen door de maten van het gekozen lettertype; kies je een
+  lettertype dat de grootte niet heeft, dan wordt het de grootste die kleiner is (anders de kleinste die er is).
+  **Of iets past, rekent het paneel nu uit in lampjes** (264 per lichtkrant), voor het gekozen lettertype op de
+  gekozen grootte, met dezelfde som als het gifje. Achter elke balk staat `tekens/breedte · lampjes/264`, rood
+  als het te veel is. Een film toekennen, "Volgende 6 films", zelf typen, een ander lettertype, grotere letters
+  en een andere breedte kijken allemaal naar de lampjes. Past het niet, dan komt hetzelfde venster als altijd
+  (hoe het ingekort wordt, "Zo goedkeuren" of Annuleren), met erbij waarom het niet past. Typen stopt als de
+  lichtkrant vol is (net als bij het aantal tekens); van een geplakt stuk blijft staan wat past. "Tekens per
+  rij" bestaat nog en telt ook mee: dat is de lengte van de kopieerregel (`lichtkrant_raw.php` geeft precies
+  6 × `tekens`). Staat dat getal laag, dan wordt er ingekort terwijl er nog lampjes over zijn; dat is de
+  eigenaar gezegd (zet het ruim, bijvoorbeeld 56). **Op 12 december besloot hij dat dit getal weg moet**
+  (in lampjes denken, niet in tekens; zie hoofdstuk 8). Dat is nog niet gebouwd: het echte paneel heeft het nog.
+  Keuzes van Claude, niet apart gevraagd: (1) **kleiner maken vraagt nooit om goedkeuring**: wat past wordt
+  opnieuw opgemaakt (een ingekorte titel komt weer heel terug, of er komt meer van terug), en een rij die al te
+  breed was en dat blijft, blijft rood staan met een melding erboven. Eerst vroeg ook − om een inkorting goed
+  te keuren, en dan kon je niet van 11 naar 9 zonder bij 10 iets goed te keuren; (2) een rij die te breed is
+  (bijvoorbeeld van voor deze wijziging) wordt nooit vanzelf ingekort: boven het voorbeeld staat in rood welke
+  lichtkranten niet passen, met de knop **Passend maken…** (toont eerst het venster); (3) bij twee films is de
+  ruimte ertussen een derde van de vrije lampjes, niet van de vrije tekens; (4) inkorten gaat teken voor teken
+  tot het past, bij twee films steeds de breedste titel; (5) de puntjesletter heeft drie met de hand getekende
+  maten: 6 bij 11, 5 bij 9 (nieuw) en 4 bij 7 (de allereerste letter van de lichtkranten, teruggehaald uit de
+  geschiedenis van de PHP-map; daarmee is "het lettertype dat we hadden" er ook weer); (6) het gifje zegt in
+  een kopregel in welke letter en grootte het getekend is (`X-Lichtkrant-Letter`), zodat het paneel kan melden
+  dat `lichtkrant_gif.php` op de hosting achterloopt. Batavia was op 10 en 9 eerst verkleind uit de tabel van 11
+  (het lettertypebestand was weg) en daardoor ruw. Op de vraag of Claude het bestand opnieuw mocht ophalen zei
+  de eigenaar op 12 december "Ja, haal op": Batavia is toen opnieuw opgehaald bij dafont en echt getekend op 10,
+  9 en 8. Grootte 8 kwam er daardoor bij (keuze van Claude: echt getekend is hij daar leesbaar); 7 blijft weg (de
+  K krijgt een dichte voet, haakjes lijken accolades, ll loopt aan elkaar).
+  **Wat de eigenaar over de lichtkranten vertelde** (11 december, op vragen van Claude): ze hangen **met z'n
+  zessen onder elkaar**, 1 bovenaan; tussen twee lichtkranten zit ongeveer **één lichtkrant hoog** aan ruimte
+  (dus 11 rijen lampjes, 11 rijen niets, enzovoort: `LK_TUSSEN`). Eerst zei hij 30 centimeter, "2 lichtkrant
+  hoogtes niet"; later die dag: "het is toch ongeveer 1 lichtkrant wel en 1 lichtkrant niet, dus ze staan
+  dichter bij elkaar dan dat ik eerst zei". Het zijn **rode ledjes, alleen aan of uit** ("absoluut 0 of 1", ze reageren op
+  zwarte of witte pixels); een programma op een laptop **speelt de GIF de hele tijd af**, haalt hem **om de 3
+  minuten** opnieuw op en stuurt hem via de **COM-poort** in een continue stroom naar de lichtkrant.
+  **Het gifje beweegt** (11 december). De eigenaar: "maak een subtiele animatie van het logo door de
+  filmaankondigingen heen, op de lichtkranten, stukje ook met de outline. maak er iets moois van en dat het
+  dus een animated gif is." Zo is het gebouwd (keuzes van Claude, nog niet op de echte lichtkranten gezien):
+  het LAB-1-logo (88 lampjes hoog, 63 breed) glijdt over het hele vlak van de zes lichtkranten, de ruimte
+  ertussen meegerekend, zodat het in het echt één logo is dat achter de balken langs gaat. Een rondje duurt
+  bijna een minuut: 8 seconden alleen de tekst, dan zakt de **omtrek** van het logo van boven naar beneden
+  (op een derde van links), weer 8 seconden alleen tekst, dan stijgt het **gevulde** logo op (op een derde
+  van rechts). Het schuift 1 rij per tiende seconde. **De tekst gaat altijd voor en verandert nooit**: het
+  logo gaat erachter langs. Achter elk stuk tekst blijft de lichtkrant van boven tot onder donker, met 1
+  lampje ruimte links en rechts; het logo zie je ernaast en in de ruimte tussen tijd en titel (één spatie
+  tussen twee woorden hoort bij de tekst). Het eerste beeld is alleen de tekst.
+  **Drie knoppen in het tabblad Lichtkranten** (11 december): *Geen animatie*, *Animatie 1 · glijdt voorbij*
+  (de beweging hierboven) en *Animatie 2 · verschijnt en verdwijnt*. De eigenaar: "ik wil een tweede animatie
+  introduceren. dat moet het logo wat meer laten verschijnen en weer weg. soms een deel van het logo dan
+  weer heel het logo. soms sneller van links naar rechts soms schuin er overheen. de oude zoals die was kun
+  je laten staan, en ik krijg hem als optie erbij." En daarna: "ook moet er een knop zijn, geen animatie."
+  Eén klik, meteen opgeslagen; het geldt voor het gifje dat het programma van de lichtkranten ophaalt (om de
+  3 minuten, dus het kan even duren; dat staat erbij). Zolang niets gekozen is: animatie 1. *Geen animatie*
+  geeft een gewoon stilstaand plaatje van alleen de tekst.
+  **Animatie 2** (keuzes van Claude, nog niet op de echte lichtkranten gezien) is vijf keer het logo, steeds
+  anders, met 5 seconden alleen tekst ertussen; een rondje duurt ruim een minuut: (1) op zijn plek, links
+  van het midden: de omtrek komt van links, het logo loopt van onder naar boven vol, blijft even staan en
+  wordt schuin weggeveegd; (2) het hele logo schiet gevuld van links naar rechts voorbij (6 lampjes per
+  beeld); (3) een deel: alleen de letters LAB-1, eerst rechts op een lichtkrant, dan links op een andere;
+  (4) het hele logo trekt gevuld schuin over de lichtkranten, van linksboven naar rechtsonder; (5) heel het
+  logo rechts van het midden: het wordt er schuin op geveegd, loopt van boven naar beneden leeg en de omtrek
+  gaat naar rechts weg. Staat het logo stil, dan vallen de letters LAB-1 precies op één lichtkrant. Sinds
+  de grote letters kiest het gifje daarvoor de lichtkrant waar achter het logo de minste tekst staat (scène
+  1, 2, 3 en 5; is er overal evenveel ruimte: lichtkrant 2, en bij scène 3 lichtkrant 1 en 4).
+  **In animatie 2 keren de letters om waar het logo valt** (11 december, nacht). De eigenaar: "in animatie 2
+  wil ik dat als de animatie over de letters valt dat de letters dan inverten." Het logo gaat daar dus niet
+  meer achter de tekst langs maar eroverheen: je ziet het hele logo, en een letter die eronder valt is donker
+  in het licht van het logo (elk lampje van een letter gaat daar uit, de rest van het logo is aan). Buiten het
+  logo staat de tekst er gewoon. Animatie 1 is niet veranderd: daar gaat het logo nog achter de tekst langs.
+  Waar de letters LAB-1 van het logo zelf over tekst vallen (alle lichtkranten vol), lees je even geen van
+  beide; dat is aan de eigenaar gemeld. Draai het omkeren niet terug zonder het hem te vragen.
+  Nog onbekend: of het programma op de laptop een bewegende GIF goed afspeelt en de COM-poort 10 beelden
+  per seconde bijhoudt, of hij dit mooi vindt (snelheid, grootte, hoe vaak), en of de letter zo goed is.
+- **Er zijn sinds 12 december twee panelen naast elkaar.** Het oude, `index.php` (donker, de tabbladen
+  hierboven; dat kan alles), en het nieuwe, **`beheer_gui.php`** (licht, grote knoppen, de weergaven Simpel en
+  Uitgebreid), dat in aanbouw is en nu alleen de laptops bedient. Zelfde login, dezelfde `api.php`, dezelfde
+  opdrachten naar de laptops. Het oude blijft staan tot het nieuwe alles kan; de eigenaar: "de huidige index.php
+  niet aanraken". Stand en besluiten: hoofdstuk 10, punt 12, en `todo.md` in de PHP-map.
 - **De PHP-bron van het paneel zit niet in deze repository.** Die staat op de pc van de eigenaar
   (`C:\_CLAUDE_CODE\LAB1VIDEOAPP\php`, een losse git-map zonder remote) en op de hosting. Op een
   andere laptop kun je het paneel dus niet aanpassen; gebruik dan het contract in hoofdstuk 4 en
@@ -104,6 +242,11 @@ de lobby-website.
 - **Geen extra handelingen.** Voor een demo wil hij alleen `git pull` op de laptop en de PHP-bestanden
   uploaden: niets met de hand kopiëren, geen `pip install`, geen instelwerk. "Dit is een demo, dus
   hard met deze data" (4 december). Bouw dan geen instelbaarheid waar niet om gevraagd is.
+- **Maak het niet te ingewikkeld.** Iets wat hij en Claude samen in de broncode kunnen zetten (zoals de
+  opdrachten voor de simpele weergave) hoeft geen scherm om het in het paneel samen te stellen. Zijn woorden
+  (12 december): "je denkt wel wat te moeilijk", "het hoeft niet 1 groot edit samenstel programma te worden. dat
+  zullen wij veel vaker aanmaken in claude, hier dus zelf met broncode". Bouw of teken zo'n maakscherm alleen
+  als hij erom vraagt.
 - Geheimen: het paneelwachtwoord en de API-sleutel staan in `php/config.php` (zijn pc) en in
   `settings.json` (per laptop, niet in git). Zet ze nooit in een bestand dat wel in git komt.
 
@@ -323,7 +466,10 @@ Opdracht (zie `KioskWindow.apply_command`):
 `play | playlist | spotlight | youtube | next | prev | seek | rescan | overlay | uitlijnen`, en `GET preview.php?player=<id>`.
 `GET api.php?action=youtube` geeft de bewaarde YouTube-video's `{lijst: [{id, titel}]}` (één lijst voor alle
 laptops, `data/youtube.json`, de nieuwste eerst, hooguit 40: is hij vol, dan weigert de server een nieuwe);
-`POST api.php?action=youtube` met `{csrf, weg: <nummer>}` haalt er een uit. `cmd: youtube` zet een nieuwe
+`POST api.php?action=youtube` met `{csrf, weg: <nummer>}` haalt er een uit, en met `{csrf, nieuw: <link of
+nummer>}` zet hij er een bij **zonder iets af te spelen** (12 december, voor `beheer_gui.php`; antwoord `{ok,
+lijst, nieuw, stond_er_al}`; iets dat geen YouTube-link is wordt geweigerd; een `api.php` van ervoor antwoordt
+op `nieuw` met 'Onbekende video', daaraan ziet het nieuwe paneel dat `api.php` achterloopt). `cmd: youtube` zet een nieuwe
 video zelf in de lijst; de titel vraagt de server aan YouTube (oEmbed), lukt dat niet dan toont het paneel
 de titel die de laptop meldt.
 `GET api.php?action=afbeeldingen` geeft de geüploade afbeeldingen `{lijst: [{naam, titel, b, h, bytes, at}],
@@ -346,14 +492,46 @@ van lobby-video (`config`, `modi`, `effecten`, `geschiedenis`, `schermen`, `stap
 `LOBBY_DIR` en `LOBBY_URL` in `lib.php` (in `config.php` aan te passen).
 
 **Tabblad Lichtkranten** (sessie plus CSRF): `GET api.php?action=lichtkrant` geeft
-`{tekens, rijen[6], films[6], regels[6], bijgewerkt}`; `films[i]` is een lijst van 0, 1 of 2 films
+`{tekens, rijen[6], films[6], regels[6], animatie, letter, maat, bijgewerkt}`; `maat` is de lettergrootte in het
+gifje: de hoogte van een hoofdletter in lampjes, het getal 7 tot en met 11 (11 ook als er niets gekozen is of er
+iets ongeldigs staat); heeft het lettertype die grootte niet, dan neemt het gifje de grootste die kleiner is,
+anders de kleinste die er is; `letter` is het lettertype in het
+gifje: `lichtkrant` (de eigen puntjesletter; ook als er niets gekozen is of het gekozen lettertype niet meer
+bestaat) of een naam uit `lichtkrant_letters.php` (`bebas`, `bebasvet`, `arial`, `arialvet`, `arialsmal`,
+`verdana`, `times`, `comic`, `batavia`); `animatie` is de beweging in het gifje:
+0 = geen, 1 = het logo glijdt voorbij (ook als er niets gekozen is), 2 = het logo verschijnt en verdwijnt;
+`films[i]` is een lijst van 0, 1 of 2 films
 `{dag, tijd, titel, zaal}` uit het programma op lichtkrant i (leeg: zelf getypt of leeg; de oude vorm,
 één film of null, wordt nog gelezen). `rijen[i]` is de tekst zonder opvulling; bij twee films zet het
 paneel daar de ruimte tussen de films al in. `regels[i]` is wat er echt op de lichtkrant moet staan:
 `rijen[i]` in het midden, met spaties opgevuld tot precies `tekens` (oneven rest: de extra spatie
-rechts). `POST api.php?action=lichtkrant` met `{csrf, tekens?, rijen?, films?}` bewaart
+rechts). `POST api.php?action=lichtkrant` met `{csrf, tekens?, rijen?, films?, animatie?, letter?, maat?}` (een `letter` die het paneel niet kent wordt geweigerd; `maat` moet het getal 7 tot en met 11 zijn, iets anders wordt geweigerd; alleen de
+meegestuurde velden veranderen; `animatie` moet het getal 0, 1 of 2 zijn, iets anders wordt geweigerd) bewaart
 `data/lichtkranten.json` (meer dan twee films op één lichtkrant wordt geweigerd).
-`GET lichtkrant.php` (sessie) is een pagina met alle `regels` achter elkaar als één regel en een kopieerknop. Tekens tellen als tekens,
+`GET lichtkrant.php` (sessie) is een pagina met alle `regels` achter elkaar als één regel en een kopieerknop.
+`GET lichtkrant_raw.php` (**zonder inloggen**, voor een ander programma) geeft alleen die regel:
+`Content-Type: text/plain; charset=utf-8`, alle `regels` achter elkaar, geen regeleinde, niets eromheen,
+`Cache-Control: no-store`, geen sessie en geen cookie. De lengte is 6 × `tekens` in tekens; in bytes kan het
+meer zijn (UTF-8: é is 2 bytes, € en … zijn er 3). Bestaat `lichtkranten.json` nog niet of is het
+onleesbaar, dan komen er 6 × 50 spaties.
+`GET lichtkrant_gif.php` (**zonder inloggen**) geeft dezelfde tekst als plaatje: `Content-Type:
+image/gif`, GIF89a van (6 × 264) bij 11 pixels, twee kleuren (0 = wit, de achtergrond; 1 = zwart, de letters
+en het logo), `Cache-Control: no-store`, geen sessie en geen cookie. Welke beweging: `animatie` uit
+`data/lichtkranten.json` (gekozen in het paneel; ontbreekt het of is het iets anders dan 0, 1 of 2, dan 1;
+het bestand leest dat veld zelf, dus het werkt ook met een `lib.php` van ervoor). Animatie 1: 300 tot ruim 400
+beelden, een rondje van 58 seconden, ongeveer 0,5 MB; animatie 2: 256 beelden (sinds de letters daar omkeren; daarvoor ongeveer 250), 64 seconden, 0,35 tot
+0,5 MB (het aantal beelden hangt af van de tekst: beelden waarin niets verandert, omdat het logo achter de
+tekst zit, worden één langer beeld). Elk beeld is het **hele** plaatje (geen stukjes, geen doorzichtigheid), meestal 10 honderdsten van
+een seconde, langer waar het beeld stilstaat (alleen tekst: 800 bij animatie 1, 500 bij animatie 2);
+herhaalt eindeloos (NETSCAPE2.0). Het eerste beeld is alleen de tekst. Geen animatie (0): één beeld, een
+gewoon stilstaand plaatje zonder duur en zonder herhalen, minder dan 1 kB. Het plaatje wordt bewaard als
+`data/lichtkrant-gif-<sleutel>.gif` tot de tekst, de animatie, het lettertype, de lettergrootte of een van de twee bestanden verandert (het maken
+kost 1 tot 2 seconden). De lettergrootte (`maat`) leest het gifje zelf uit `data/lichtkranten.json`. Het antwoord
+heeft ook de kopregel `X-Lichtkrant-Letter: <lettertype> <grootte>` (bijvoorbeeld `batavia 9`): de letter en de
+grootte waarin het plaatje echt getekend is. Een `lichtkrant_gif.php` van voor 12 december stuurt die regel niet;
+zo ziet het paneel (en wie de hosting nakijkt) dat dat bestand achterloopt. Een leeg paneel geeft witte lichtkranten waar alleen het logo langs komt. Wil een programma
+een adres dat op `.gif` eindigt: `lichtkrant_gif.php/lichtkrant.gif` geeft hetzelfde plaatje (op de
+hosting geprobeerd, 11 december). Tekens tellen als tekens,
 niet als bytes (é en € zijn één); een rij langer dan `tekens` wordt geweigerd, regeleinden en tabs
 worden spaties. `GET api.php?action=programma` geeft het filmprogramma `{dagen: [{dag, films}]}`
 (cache `data/programma-cache.json`, een minuut; bij een storing de versie van vandaag).
@@ -386,6 +564,7 @@ fonts/                   Bebas Neue en Unibody 8 Pro (van de lobby-website)
 beeld/lab1-logo.png      het LAB-1-logo, wit op doorzichtig (van de site, vergroot en strak gemaakt)
 spotlight/<naam>/        één spotlight: film.json, poster, trailer.mp4 en eventueel foto's. In git: behemoth, vroegpieken
 tools/dev_server.py      bootst api.php na op poort 8765, zonder login, meerdere spelers
+tools/lichtkrant_letters_maken.php   maakt lichtkrant_letters.php voor het paneel: lettertypes omgezet naar lampjes (hoofdstuk 9)
 tests/                   pytest: library, config, verbinding, programma-logica, speellijsten, tekstlaag, ritme,
                          opdrachten, scherm, kioskvenster met nep-mpv (doorspelen, willekeurige start), spotlight,
                          youtube (link herkennen, ophalen, opzoeken, de bewaker met een nep-klok),
@@ -583,6 +762,19 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
   trailer gelezen. Vroeg Pieken: de website noemt 4 december 2026 (20:00 tot 00:30) en "26 Feb";
   het jaar 2027 en dezelfde tijden voor februari zijn door Claude aangenomen. De trailer van
   Behemoth komt van YouTube (20th Century Studios NL), die van Vroeg Pieken van het kanaal van LAB-1.
+- **Lichtkranten: in lampjes denken, niet in tekens** (12 december). Bij het ontwerp van het nieuwe paneel stond
+  nog "Lengte van de kopieerregel" (het oude 'Tekens per rij'). De eigenaar: "dat is een hele oude 'aanname' van
+  mij, we moeten dus in pixels gaan denken en niet meer in karakters, het is dus ook niet instelbaar, we weten nu
+  echt het aantal pixels en communiceren dit dus altijd met de GIF want dat werkt nu perfect." Dus: een
+  lichtkrant is 264 bij 11 lampjes, het gifje 1584 bij 11, dat is een gegeven en geen instelling; of iets past
+  telt alleen in lampjes; de lichtkranten krijgen hun beeld altijd via `lichtkrant_gif.php`. Stel een aantal
+  tekens per rij niet meer voor. **Nog niet gebouwd**: het echte paneel (`index.php`, `api.php`, `lib.php`) heeft
+  'Tekens per rij' nog; wat er moet veranderen staat per bestand in `todo.md` in de PHP-map. Het ontwerp
+  (`beheer_gui.php`) is wel aangepast. Niet door hem beslist, eerst vragen: of de kopieerregel (`lichtkrant.php`)
+  en de kale regel (`lichtkrant_raw.php`) weg mogen (dat zijn de enige plekken die een aantal tekens nodig
+  hebben; de kale regel was voor een ander programma), en of de ruimte tussen tijd en titel (nu 5 spaties) ook
+  in lampjes moet. Goed om te weten: het gifje gebruikt het getal nu al niet (het leest `regels`, haalt de
+  spaties eraf en zet de tekst in lampjes in het midden).
 
 ## 9. Valkuilen in de techniek
 
@@ -616,6 +808,115 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
 - De programma-cache geldt alleen op de dag zelf. Vlak na middernacht zonder verbinding is er dus
   geen programma (zie open punt 1).
 - In `.gitignore` moet commentaar op een eigen regel staan, niet achter een patroon.
+- **PHP: de sluittag (vraagteken en groter-dan-teken) in een `//`-commentaar beëindigt PHP.** Alles erna
+  gaat dan als tekst naar buiten, en `php -l` vindt het goed. Zo stuurde `lichtkrant_raw.php` bij de eerste
+  proef zijn eigen broncode mee. In een `/* … */`-commentaar mag het wel. Die pagina gooit ook weg wat
+  `lib.php` of `config.php` per ongeluk afdrukt (een lege regel na de sluittag): `ob_start()` ervoor,
+  en vlak voor de regel alleen die eigen buffer legen (niet alle buffers: die van de compressie van de
+  server laat zich niet weggooien, en dan blijft een lus die dat probeert hangen). Test zo'n kale pagina altijd op de bytes (`xxd`), niet op het oog.
+- **De GIF van de lichtkranten wordt met de hand geschreven** (`lk_gif_film` en `lk_lzw` in `lichtkrant_gif.php`),
+  zonder de GD-uitbreiding van PHP: of GD op de hosting staat is niet bekend, en de eigenaar wil alleen een
+  bestand uploaden. Verander je de schrijver, lees het plaatje dan terug met een ander programma en vergelijk
+  de pixels (`imagecreatefromgif` van GD op de ontwikkel-Mac, of `sips -s format bmp`): ook met een groot
+  beeld vol ruis (1584 bij 300), want pas dan raakt het codeboek van 4096 codes vol en begint het opnieuw.
+  Een fout daarin zie je niet aan een plaatje met weinig tekst.
+- **De beweging in het gifje van de lichtkranten** (`lk_film` in `lichtkrant_gif.php`). Het logo staat als
+  tabel in het bestand (`LK_LOGO`, gemaakt van `beeld/lab1-logo.png`: bijsnijden, verkleinen naar 88 hoog,
+  drempel op de helft). Uitgeprobeerd en afgevallen, stel het niet opnieuw voor zonder reden: het logo
+  **gestippeld** (lijkt op ruis rond de cijfers) en een **klein logo** dat in
+  één lichtkrant past (de letters LAB-1 worden dan even dun als de filmtitels). Het logo **omgekeerd door de
+  tekst heen** viel bij de eerste, kleine letter ook af (letters half aan, half uit), maar de eigenaar vroeg er
+  later zelf om voor animatie 2: daar is het nu zo (`$om` in `lk_beeld`: het lampje wordt het omgekeerde van de
+  tekst, dus twee keer hetzelfde lampje raken keert niet twee keer om). Wat werkt in animatie 1: groot en gevuld,
+  achter de tekst, met een donker vlak achter elk stuk tekst (`lk_halo`: de hele hoogte, 1 lampje ruimte
+  links en rechts; tekst met hooguit één spatie ertussen is één vlak). Bij de eerste, kleine letter was dat 1
+  lampje donker rond elke letter; met letters over de hele hoogte liep het logo dan de letters in (de
+  binnenkant van een 0 of een O) en las je de tijden niet meer. Zet dat randje dus niet terug. Elk beeld is het hele plaatje, omdat niet
+  bekend is hoe goed het programma op de laptop GIF's leest; dat maakt het bestand groot (een halve MB), vandaar
+  de bewaarde kopie in `data/`. **Nakijken**: laat een browser elk beeld lezen met `ImageDecoder` (type
+  `image/gif`, `decode({frameIndex})`, op een canvas tekenen) en vergelijk met de beelden uit `lk_film`; zo
+  zijn van elke animatie alle beelden en hun duur gecontroleerd. GD en `sips` lezen alleen het eerste beeld.
+  **Bekijken zoals het hangt**: teken de zes stroken onder elkaar met 11 rijen ruimte ertussen en vergroot
+  elk lampje; op ware grootte (1584 bij 11, naast elkaar) zie je niet wat de bezoeker ziet. Voor een
+  beweging maak je een blad met om de paar beelden één plaatje: zo zie je elke scène in één keer.
+  **Animatie 2** gebruikt `lk_beeld` met een 'veeg': van de omtrek en van de vulling apart zeg je welk stuk
+  te zien is, als `[a, b, van, tot]` (de lampjes waarvoor `van <= a × kolom + b × rij < tot`): `[1, 0, ..]`
+  veegt van links naar rechts, `[0, 1, ..]` van boven naar beneden, `[2, 1, ..]` schuin. De letters LAB-1
+  zijn rij 7 tot en met 17 van het logo, precies één lichtkrant hoog: staat het logo stil, zet het dan zo dat
+  die rijen op een lichtkrant vallen (`$hoogte`), anders zie je halve letters. Voor animatie 2 uitgeprobeerd
+  en afgevallen: een **schuine baan licht** over het stilstaande logo (je ziet losse brokken, geen logo), het
+  logo dat **van onderen een stuk omhoog komt** (de onderste lichtkranten staan meestal vol tekst), en de
+  **omtrek die schuin voorbij vliegt**, ook met gevulde letters erbij (de dunne lijnen van het schild lijken
+  naast een titel op een streepje of een schuine streep die bij de tekst hoort).
+- **Het proefpaneel met `php -S` onthoudt PHP-bestanden twee seconden** (opcache). Wissel je voor een proef
+  een bestand om (een oude `api.php` naast een nieuwe `index.php`) en vraag je meteen iets op, dan draait nog
+  de vorige versie en klopt de proef niet. Start de proefserver met `php -d opcache.enable=0 -S …`.
+- **De puntjesletter** staat als tabel in `lichtkrant_gif.php` (`LK_LETTER`): per teken 11 rijen van boven
+  naar beneden, elke rij twee hex-cijfers voor 6 pixels (20 = links, 01 = rechts, 3F = alle zes). Een kleine
+  letter gebruikt de onderste 8 rijen. Letters met een accent worden samengesteld (`LK_ACCENT`: twee rijen
+  erboven of eronder); de letter wordt daarvoor lager gemaakt (`lk_krimp` haalt steeds een rij weg uit het
+  langste rechte stuk), en de i krijgt dan de i zonder punt. De kleine m en w hebben drie poten op 5 pixels.
+  38 tekens passen net niet (38 × 7 − 1 = 265 pixels). Bekijk een wijziging altijd vergroot (elke pixel een
+  blokje), niet op ware grootte, ook de letters met een accent en een stuk tekst met het logo erachter.
+  Dit is de volle grootte. De twee kleinere maten (5 bij 9 en 4 bij 7) staan in `lichtkrant_letters.php` onder
+  `lichtkrant` en komen uit het maakscript: `PUNTJES_9` (met de hand getekend op 12 december: per teken 10
+  rijen, 9 voor de letter en 1 eronder voor een staart) en `KLEIN_LETTER` (de letter van voor de grote
+  letters, uit `git show` van de PHP-map). De 5 bij 9 automatisch afleiden van de 6 bij 11 (een kolom en twee
+  rijen weghalen) gaf kapotte tekens (K, 2, 7, f, k, m, w): niet opnieuw proberen.
+- **De andere lettertypes van de lichtkranten** staan als lampjes in `lichtkrant_letters.php` (in de PHP-map,
+  354 kB; per lettertype `naam`, en voor de volle grootte `ruimte` = lampjes tussen twee tekens, `samen` = zoveel
+  lege kolommen is nog één spatie, en `tekens`: per teken de breedte en 11 rijen hex; onder `maten` hetzelfde per
+  kleinere grootte, bijvoorbeeld `maten[9]`. Onder `lichtkrant` staan alleen `maten`: de kleinere maten van de
+  puntjesletter. De volle grootte staat bovenaan en niet onder `maten`, zodat een gifje of paneel van voor de
+  lettergrootte het bestand nog leest). Op de hosting staat geen lettertypebestand en wordt
+  niets getekend met GD: het gifje leest alleen die tabel. Het bestand wordt **gemaakt** met
+  `php tools/lichtkrant_letters_maken.php <PHP-map>/lichtkrant_letters.php [batavia=<bestand.ttf>]` op de
+  ontwikkel-Mac (PHP met GD en FreeType; Arial, Verdana, Times en Comic Sans komen uit
+  `/System/Library/Fonts/Supplemental/`, Bebas Neue uit `fonts/`). Het tekent elk teken zonder grijstinten op
+  de grootte waarbij de H precies zo hoog is als de maat (11, 10, 9, 8 of 7 rijen), en drukt wat uitsteekt
+  (accent op een hoofdletter, staart) in de 11 rijen. Het script heeft `lichtkrant_gif.php` nodig in dezelfde
+  map als het uitvoerbestand (voor de puntjesletter; met `LK_ALLEEN_FUNCTIES` geeft dat bestand alleen zijn
+  functies) en doet er een seconde of vijf over.
+  **Kleinere maten** (12 december): welke maten een lettertype krijgt staat in het script (`MATEN`, of `maten`
+  per lettertype). GD tekent 'zonder grijstinten' door het grijze beeld op de helft af te kappen; bij kleine
+  letters vallen dan punten en dunne schuine lijnen weg (21:15 werd 21.15). Het script herstelt dat: een lampje
+  dat voor een flink deel bedekt is maar los van de rest uit bleef, gaat aan (`herstel`, alleen onder de 11), en
+  een lege rij midden in een teken dat uit één stuk hoort te zijn krijgt zijn meest bedekte lampje (`dicht`, ook
+  op 11: daardoor zijn op 11 alleen `, / 2 \` van Times en `>` van Comic Sans veranderd, de rest is gelijk
+  gebleven). Maten die ook daarna slecht lezen zijn weggelaten: Bebas Neue 7, Bebas Neue vet 8 en 7 (de M wordt
+  een blok), Arial smal 8 en 7, Times en Comic Sans 7, Batavia 7. Stel ze niet opnieuw voor zonder reden.
+  Ook geprobeerd en afgevallen: de oude FreeType-stand (`interpreter-version=35`); dat hielp niet. Staat het
+  bestand van een lettertype er niet (Batavia), dan maakt het script de kleinere maten uit de tabel van 11 door
+  rijen en kolommen weg te halen (`verklein`; in het uitvoerbestand gemerkt met `verkleind`). De cijfers en de
+  andere tekens die Batavia van Arial vet leent komen dan uit de echt getekende Arial vet van die grootte
+  (verkleind las 21:15 als 24:45). Met het Batavia-bestand erbij worden de kleine maten echt getekend; dat is
+  scherper, en zo staat het er sinds 12 december (in het bestand staat nergens meer `verkleind`; grootte 11 van
+  Batavia bleef daarbij teken voor teken gelijk). Een teken dat het lettertype niet kent wordt op een kleinere maat een kleiner blokje (`lk_blokje`:
+  6, 5, 5, 4 en 4 breed bij 11 tot en met 7); het paneel rekent met dezelfde breedte. Een lettertype waarvan het bestand er niet is, houdt de tabel die al in het uitvoerbestand
+  stond: zo blijft Batavia staan als je zonder dat bestand opnieuw draait. **Batavia zit niet in git** (het
+  ttf-bestand staat alleen in de tijdelijke map van de sessie, en die wordt gewist als de app opnieuw start: dat
+  is twee keer gebeurd. Opnieuw ophalen: dafont.com/batavia-2.font, `batavia_2.zip` van 36 kB met alleen het
+  ttf-bestand erin, na toestemming van de eigenaar; hij gaf die op 11 en op 12 december, elke keer voor één keer).
+  Zonder dat bestand opnieuw draaien kan gewoon: de getekende tabellen van Batavia blijven dan staan. Koopt hij de licentie, draai het script dan met het gekochte bestand en haal
+  bij `batavia` de opties `proef`, `vul` en `ook` weg: dan komen de echte cijfers erin. Bekeken en afgevallen,
+  stel ze niet opnieuw voor zonder reden: **Courier New** (11 lampjes per teken, er passen er 24), **Impact**
+  (de openingen lopen dicht: een H wordt een blok), **Georgia** (de cijfers dansen op en neer), **Bebas Neue
+  Book** (lijnen dunner dan één lampje vallen weg). Tahoma, Trebuchet en de vette Verdana en Times zijn wel
+  bruikbaar, als hij er een wil ruilen. De **g met twee buiken** (Times, Batavia) lijkt platgedrukt op een s;
+  daarom mag alleen die letter daar 2 rijen boven de kleine letters uitkomen (`staarten` in het script). In
+  Batavia komen de letters met een staart 1 rij hoger (`staart`); bij 2 lijkt de p op een hoofdletter P.
+  Het paneel rekent de breedte van een regel zelf uit (`lkBreedte` en `lkTabel` in `index.php`; PHP zet per
+  lettertype en per grootte de breedtes in de pagina, `LK_LETTERS`, één teken per breedte: 0-9 en dan a = 10);
+  dat moet dezelfde som en dezelfde keuze van de grootte blijven als `lk_schrijf` en `lk_letter` in het gifje
+  (nagekeken met node op 12 december: elf lettertypes, vijf maten, veertien lastige teksten, 770 keer gelijk).
+  Het opmaken en inkorten (`rijOpmaak`) rekent daarmee. `lkHerschik` is de ene plek die bij een andere breedte,
+  een ander lettertype of een andere grootte beslist wat opnieuw opgemaakt wordt, wat blijft staan en wat eerst
+  goedgekeurd moet worden; verander dat daar en niet per knop. `lib.php`: `lichtkrant_letterdata()` geeft
+  alleen de lettertypes om uit te kiezen op volle grootte (dat leest ook een `index.php` van ervoor; stop daar
+  geen regel zonder `tekens` in, dan drukt die oude pagina een PHP-waarschuwing midden in zijn script),
+  `lichtkrant_lettertabellen()` geeft alles, ook de kleine maten van de puntjesletter. Het voorbeeld in het paneel is het gifje zelf: zes vakjes
+  met hetzelfde plaatje als achtergrond, elk een ander stuk, met `filter: invert(1)` en
+  `mix-blend-mode: multiply` op een rood vak (zwart = lamp aan wordt rood, wit wordt zwart).
 - In de Windows-console worden gedachtestreepjes uit het logboek als een vraagteken getoond. Het
   bestand `player.log` is wel goed (UTF-8).
 - Git Bash op Windows: een heredoc met een apostrof in de tekst breekt. Schrijf een script naar
@@ -726,16 +1027,87 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
    in `/lab-1/lobby-video/`. Op 4 december kwam het nieuwe bestand `lichtkrant.php` erbij, en de
    eigen tekst en de spotlight (`index.php`, `api.php`, `lib.php`; de opdracht moet dan ook het veld
    `spotlight` bevatten). Op 8 december de opmaak van de eigen tekst (weer `index.php`, `api.php`,
-   `lib.php`), en dezelfde dag YouTube en de afbeelding over de video (weer die drie; de map `data/afbeeldingen/` maakt het paneel zelf). Controleer met curl of alles op de hosting staat: de opdracht moet de
+   `lib.php`), en dezelfde dag YouTube en de afbeelding over de video (weer die drie; de map `data/afbeeldingen/` maakt het paneel zelf). Op 11 december het nieuwe bestand
+   `lichtkrant_raw.php` (het gebruikt `read_lichtkrant()` uit `lib.php`; die moet er dus in de versie van 4
+   december of later staan), en `lichtkrant_gif.php` (ook alleen dat bestand). Later op 11 december de keuze
+   van de animatie: `index.php`, `api.php`, `lib.php` en `lichtkrant_gif.php`. Staat alleen het gifje er, dan
+   speelt animatie 1 (met de ruimte tussen de lichtkranten verbeterd); staat `index.php` er zonder de
+   andere twee, dan zegt het paneel bij een klik dat `api.php` en `lib.php` achterlopen. Aan het aantal
+   beelden van het gifje zie je zonder inloggen welke animatie de hosting geeft (1 beeld, 300 tot ruim 400, of
+   256; voor het omkeren van de letters ongeveer 250). Nog later die dag de grote letters: `lichtkrant_gif.php`, en `index.php` voor de knop 37. En 's nachts de tien lettertypes: het **nieuwe bestand `lichtkrant_letters.php`** en `lichtkrant_gif.php`, `index.php`, `api.php`, `lib.php` (vijf bestanden; ontbreekt het nieuwe bestand of `lib.php`, dan staat er alleen de knop Lichtkrant met de melding wat er nog op de hosting moet; staat alleen `api.php` achter, dan zegt het paneel dat bij een klik; staat alleen het gifje achter, dan kun je kiezen maar verandert er niets: aan het voorbeeld in het paneel zie je dat). Op 12 december de lettergrootte: weer die vijf (`lichtkrant_letters.php` is nu 354 kB; later die dag is alleen dat bestand nog eens veranderd, voor Batavia). Elke combinatie van oud en nieuw blijft werken (negen geprobeerd): zonder de nieuwe `api.php` en `lib.php` staan − en + uit, met de melding wat er op de hosting moet; zonder het nieuwe `lichtkrant_letters.php` is er alleen grootte 11; zonder het nieuwe gifje meldt het paneel boven het voorbeeld dat het gifje de lettergrootte niet kent. Zonder inloggen zie je het aan de kopregel van het gifje: `curl -sI https://0111.nl/lab-1/laptops/lichtkrant_gif.php` moet `X-Lichtkrant-Letter: <lettertype> <grootte>` geven. Op 12 december ook het nieuwe paneel: het bestand
+   `beheer_gui.php` (stond er al als ontwerp; nu het echte) en `api.php` (YouTube toevoegen zonder af te spelen). Zonder
+   inloggen zie je het zo: `curl -s https://0111.nl/lab-1/laptops/beheer_gui.php` geeft met de nieuwe versie alleen een
+   inlogscherm (er staat `type="password"` in en nergens "Opdrachten"); het ontwerp van ervoor gaf zonder inloggen de hele
+   pagina. Of `api.php` nieuw is zie je alleen ingelogd: het nieuwe paneel zegt het bij Toevoegen onder YouTube.
+   Controleer met curl of alles op de hosting staat: de opdracht moet de
    velden `playlist`, `skip`, `youtube`, `overlay.af_en_toe`, `overlay.ritme`, `overlay.eigen_tekst`, `overlay.eigen_opmaak`, `overlay.afbeelding` en `seek.naar` bevatten, en
-   `https://0111.nl/lab-1/lobby-video/beheer.php` moet doorsturen (302) naar het paneel. Speler
+   `https://0111.nl/lab-1/lobby-video/beheer.php` moet doorsturen (302) naar het paneel, en
+   `https://0111.nl/lab-1/laptops/lichtkrant_raw.php` moet zonder inloggen 200 geven, `text/plain`, met
+   precies 6 × `tekens` tekens en geen regeleinde; `lichtkrant_gif.php` moet zonder inloggen 200 geven,
+   `image/gif`, 1584 bij 11 pixels (`curl -s -o x.gif …` en dan `file x.gif`). Speler
    en paneel van verschillende versies werken samen (hoofdstuk 4); alleen 'af en toe' en springen
    naar een tijd doen dan gewoon aan of niets, en een oude speler toont bij een eigen tekst gewoon
    het programma. De eigen tekst werkt op een laptop pas na `git pull` en een herstart van de speler.
-8. **Lichtkranten afmaken.** Het beheer staat er (6 rijen, films toekennen met één klik). Vraag de
-   eigenaar wat een lichtkrant technisch is (scherm met browser of echt LED-bord, en welk merk) en
-   hoe de tekst erop moet komen; `regels` in `api.php?action=lichtkrant` is de tekst die erop moet.
+8. **Lichtkranten afmaken.** Het beheer staat er (6 rijen, films toekennen met één klik), en een ander
+   programma haalt de regel op bij `lichtkrant_raw.php` of het plaatje bij `lichtkrant_gif.php` (11
+   december; het plaatje is een proef: "we gaan het ook met een gifje proberen"). Het plaatje is nog niet op
+   een echte lichtkrant gezien: vraag na zijn proef of de letter en de plek goed zijn (de kleuren koos hij
+   zelf: zwart op wit), en of de beweging met het logo goed afspeelt en mooi is; en welke van de twee
+   animaties hij houdt, of het omkeren van de letters in animatie 2 op de echte lampjes te lezen is (dunne donkere letters in een verlicht vlak; een vet lettertype leest daar beter), en wat hij aan animatie 2 verder anders wil (de vijf scènes staan onder elkaar in
+   `lk_film`). Te verstellen met één getal elk, bovenin `lichtkrant_gif.php`: de snelheid (`LK_BEELD_CS`),
+   de rust tussendoor (`LK_RUST_CS` voor animatie 1, `LK_RUST2_CS` voor animatie 2) en de
+   ruimte tussen de lichtkranten (`LK_TUSSEN`). Houdt de COM-poort het niet bij, maak dan de beelden
+   langzamer of laat het logo 2 rijen per beeld schuiven; of kies in het paneel Geen animatie. Sinds 12 december rekent het paneel in lampjes of een tekst in het plaatje past (hoofdstuk 1); 'Tekens per rij' is alleen nog de lengte van de kopieerregel. **Stand op 11 december:** beide bestanden stonden
+   op de hosting (de eigenaar uploadt uit de PHP-map terwijl er nog aan gewerkt wordt) en zijn met curl
+   gecontroleerd: de regel was 6 × 56 tekens, het plaatje 1584 bij 11 en byte voor byte gelijk aan wat het
+   bestand lokaal van die regel maakt. De breedte stond daar dus op **56**, en lichtkrant 5 en 6 (twee films,
+   helemaal vol) verloren rechts 3 tekens. Toen voorgelegd aan de eigenaar: de breedte in het
+   paneel op 52 zetten, of een smallere letter. Daar kwam geen antwoord op, en 's avonds vroeg hij juist om
+   grotere letters (hoofdstuk 1): stel een smallere letter dus niet meer voor. Later die dag stond ook de **bewegende**
+   versie op de hosting, weer byte voor byte gelijk aan wat het bestand lokaal van die regel maakt (526
+   beelden, een rondje van 68,6 seconden, 0,5 MB); het bewaren in `data/` werkt daar (antwoord binnen 0,2
+   seconde). De breedte stond nog op 56, maar met de films van dat moment (hooguit 52 tekens op een rij)
+   viel er niets weg. Aan het eind van die dag stonden ook de drie knoppen en animatie 2 op de hosting: het
+   gifje daar was animatie 2 (256 beelden, een rondje van 63,5 seconden), weer byte voor byte gelijk aan wat
+   de bestanden lokaal van die regel maken. De eigenaar had toen dus de vier bestanden geüpload en zelf
+   Animatie 2 gekozen; wat hij ervan vindt op de echte lichtkranten heeft hij nog niet gezegd. **Grote
+   letters (11 december, laat):** `lichtkrant_gif.php` en `index.php` zijn aangepast in de PHP-map en lokaal
+   nagekeken (elk beeld van de drie standen). Het gifje stond een paar minuten later al op de hosting, byte
+   voor byte gelijk aan wat het bestand lokaal van die regel maakt (animatie 2, 249 beelden); of `index.php`
+   met de knop 37 er ook staat is niet gecontroleerd (dat zie je alleen ingelogd). De breedte stond daar op
+   56, met op vier lichtkranten één film van 26 tekens (past). Aan de
+   eigenaar gemeld: er passen nog 37 tekens, zet de breedte op 37. Vraag na zijn proef of de grote letter zo
+   goed is, en wat hij wil met twee films op één lichtkrant. **Tien lettertypes (11 december, nacht):** de vijf
+   bestanden staan in de PHP-map en zijn lokaal nagekeken (elk lettertype vergroot bekeken, kiezen en weigeren
+   via de API, het voorbeeld en de rode melding in de browser, gemengde versies). Een uur later stonden ze op
+   de hosting, met Batavia gekozen en animatie 2 met het omkeren van de letters: het gifje daar was byte voor
+   byte gelijk aan wat de PHP-map van die regel maakt (256 beelden). Daarna is alleen de naam van de eerste knop
+   nog veranderd (`lib.php` en `index.php`; of die er staan zie je alleen ingelogd). Op de echte lichtkranten
+   nog niet gezien. Vraag welke lettertypes hij houdt en of hij
+   andere wil; of hij de licentie van Batavia koopt (dan de echte cijfers erin, hoofdstuk 9); (het tellen rekent
+   sinds 12 december met de echte breedte). **Lettergrootte en passen in lampjes (12 december):** de vijf
+   bestanden staan in de PHP-map en zijn lokaal nagekeken met een kopie van het paneel (`php -S`) en de tekst
+   van de hosting: − en + per lettertype, het venster bij +, een ander lettertype en een andere breedte, typen
+   en plakken tot de lichtkrant vol is, twee films, Passend maken, weigeren van een ongeldige grootte, negen
+   combinaties van oude en nieuwe bestanden, en het gifje zelf (volle grootte byte voor byte gelijk aan
+   voorheen; van vijf combinaties van lettertype, grootte en animatie elk beeld en elke duur teruggelezen in
+   de browser). Niet getest: de echte hosting en de echte lichtkranten. Op de hosting stonden toen nog de
+   bestanden van 11 december (het gifje gaf geen kopregel `X-Lichtkrant-Letter`), met Arial op volle grootte en
+   op lichtkrant 5 een regel van 295 lampjes (past niet; op grootte 9 is hij 252): met twee keer − past alles. Later
+   op 12 december stonden de vijf bestanden op de hosting: het gifje gaf `X-Lichtkrant-Letter: lichtkrant 9` (hij
+   koos dus de puntjesletter op 9) en het eerste beeld klopte lampje voor lampje met wat de PHP-map van die regel
+   maakt; de regel van Donnie Darko stond er met 4 spaties op 263 lampjes, dus het passend maken werkt daar. Daarna
+   is Batavia opnieuw opgehaald en getekend (hoofdstuk 1): **alleen `lichtkrant_letters.php` moet nog een keer naar
+   de hosting**. Of dat gebeurd is zie je zonder inloggen niet; vraag hem in het paneel Batavia te kiezen en op − te
+   drukken tot 8 (lukt dat, dan staat het nieuwe bestand er). Vraag
+   na zijn proef: welke maten op de echte lampjes te lezen zijn (de kleinste, 7 hoog, zijn dun).
+   'Tekens per rij' gaat weg uit het paneel (zie hoofdstuk 8). Nog niet gezegd: welk programma het plaatje ophaalt en afspeelt, en of het de kale
+   regel in UTF-8 leest. Leest het iets anders (bijvoorbeeld Windows-1252), dan
+   gaan é, € en … mis en moet de pagina in die codering antwoorden; vraag het als hij vreemde tekens meldt.
+   Merk en type van de lichtkranten zijn niet genoemd (wel: rode ledjes, aan een COM-poort, zie hoofdstuk 1).
    Films van morgen staan nu met alleen hun tijd op de lichtkrant; misschien wil hij daar "morgen" bij.
+   **12 december, later:** de eigenaar meldt "lichtkranten werken perfect". Meer zei hij er niet bij (niet welk
+   lettertype, welke grootte of welke animatie hij op de echte lichtkranten gebruikt).
 9. **Op de laptops nog te testen** (22 november gebouwd, alleen met nep-mpv getest): doorspelen
    door de map, willekeurige start, scherm kiezen met twee echte schermen, faden bij 'af en toe'
    op een trage laptop, springen naar een tijd. En de eigen tekst (4 december; getekend als
@@ -753,6 +1125,20 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
    in echte mpv gezien**, dus op een laptop te testen: of de libmpv daar de ytdl-hook heeft en YouTube
    afspeelt; of Windows Defender `yt-dlp.exe` laat staan; of 1080p van YouTube soepel loopt zonder
    hardware-decoderen; of de lus naadloos is (knop "10 s voor het einde"); en het verse adres na 4,5 uur.
+   **12 december:** de eigenaar meldt dat YouTube op de laptops werkt ("lichtkranten werken perfect en op de laptops
+   de youtube ook"), met één opmerking: "het valt me bij youtube alleen op dat hij pas lijkt te beginnen als de film
+   die aan het spelen is, is afgelopen". Daarop: "we gaan eerst analyseren dan pas aanpassen". **Er is dus niets
+   aangepast.** Stand van de analyse (alleen de code gelezen; op de ontwikkel-Mac staat geen mpv en geen yt-dlp, dus
+   niets nagemeten): nergens in de speler wacht iets op het einde van de film. Zodra de video gevonden is gaat er
+   meteen een `loadfile … replace` naar mpv (`_op_uitkomst` → `veranderd` → `_on_youtube` → `_apply_state` →
+   `YoutubeSpeler.start`). Wel wordt de video **twee keer opgezocht**: eerst door de speler zelf (`youtube.zoek`,
+   de film speelt intussen door) en daarna nog eens door de ytdl-hook van mpv (het beeld staat dan stil of is
+   zwart), en `yt-dlp.exe` start op Windows traag (het pakt zichzelf elke keer uit). Mislukt de eerste poging, dan
+   komt de volgende pas na 30 seconden. Gevraagd aan de eigenaar: de regels uit `player.log` van een laptop na één
+   proef (tijden van `opdracht … YouTube`, `gevonden`, `speelt YouTube` en `volgende film`), en hoe lang de films
+   daar duren. Daarop zei hij: "misschien vergis ik me". Het is dus een indruk, geen vastgesteld probleem: niet
+   verder zoeken en niets veranderen tot hij het opnieuw meldt of de logregels stuurt. Mogelijke verbetering, nog niet voorgesteld als opdracht: één keer opzoeken in plaats van twee keer
+   (de speler geeft mpv zelf de adressen van beeld en geluid).
    En de **afbeelding over de video** (8 december): getest met nep-mpv, en het paneel (een kopie, met
    `php -S`) met een nep-laptop die de echte code van de speler gebruikt: uploaden, ophalen met de sleutel,
    plek en grootte, de miniatuur, een PNG en een WebP met doorzichtigheid (nagetekend op een nagemaakt
@@ -767,8 +1153,185 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
    van een adres een map maakt (`tools/spotlight_maken.py`, nog niet geschreven). Het lastige deel is
    de trailer ophalen (yt-dlp, breekt geregeld) en goede stukken kiezen: zonder opgave neemt het
    draaiboek zelf drie stukken van tien seconden, en dan kan er een tekstkaart of ondertitel in zitten.
+   **12 december:** dit wordt 'Maken' onder Uitgelicht in het nieuwe paneel (een lijst met alle unieke films uit
+   het programma, of een link van de website). De eigenaar: "die moet dan 'gaan maken' maar dit hebben we nog
+   als todo". Nog niet bedacht hoe en niet gebouwd; zie punt 12 en `todo.md` in de PHP-map, deel 5.
 11. **Trailers in git** maken de repository 36 MB groter per twee spotlights. Voor meer dan een demo:
    de trailers op de hosting zetten en door de speler laten ophalen.
+12. **Het bedieningspaneel opnieuw indelen, met een simpele modus. Samen ontworpen; de bouw is op 12 december
+   begonnen in `beheer_gui.php`** (lees eerst het stuk "De bouw is begonnen" onderaan dit punt; wat daarboven staat
+   is hoe het ontwerp tot stand kwam, en met 'het ontwerp' is daar het bestand bedoeld dat nu
+   `beheer_gui_ontwerp.php` heet). De
+   eigenaar: hij is tevreden over wat het paneel kan, maar "het is wel rommelig geworden in het bedieningspaneel";
+   het moet beter ingedeeld en toekomstbestendiger, zodat "personeelsleden die per se niet heel technisch zijn, wel
+   met versimpelde knoppen handelingen kunnen gaan doen". En: "hij is nu ook erg dark mode en met veel kleine
+   toelichtende letters. ik wil dus eigenlijk ook een simpel modus. maak een helemaal los bestand beheer_gui.php.
+   daar gaan we puur even samen ontwerpen zonder dat de knoppen al werken. eerst dus echt mocken samen." Dus:
+   **niets aan `index.php` veranderen en niets werkend maken tot hij het ontwerp goed vindt.** (Dat laatste
+   gaf hij op 12 december: bouwen mag, in `beheer_gui.php`; `index.php` blijft onaangeroerd.)
+   `beheer_gui.php` (in de PHP-map) is dat ontwerp: één los bestand, licht, grote knoppen, weinig tekst. Het leest
+   niets, bewaart niets en stuurt niets (de kopregel Content-Security-Policy staat de pagina geen enkel verzoek
+   toe); er zit geen login op omdat er niets echts in staat. Alles erin is een voorbeeld. De eerste opzet (keuzes
+   van Claude, nog niet door hem beoordeeld): bovenaan **Snel kiezen**, vier 'standen' die alle hoeken in één tik
+   zetten (Gewone avond, Haardvuur, Vroeg Pieken, Besloten avond; de namen zijn verzonnen); daaronder **Per
+   scherm** vier tegels (Lobby, Nintendo-hoek, Scène-hoek, Lichtkranten) met een klein schermpje van wat er te zien
+   is; een tik op een tegel opent een vak met alleen de dagelijkse keuzes (hoek: Films, Haardvuur, Uitgelicht of
+   Eigen tekst, Vorige en Volgende, filmprogramma Uit / Af en toe / Altijd; lobby: achtergrond en welke films
+   opvallen; lichtkranten: de zes regels, 'Films van vanavond erop', Leegmaken, het logo Uit / Rustig / Druk).
+   Rechtsboven een schakelaar Simpel / Uitgebreid (zie hieronder). De koppen
+   vragen om Bebas Neue, maar het lettertype zit niet in het bestand: je ziet een smalle letter van de computer.
+   Nog niet beantwoord door de eigenaar: welke handelingen personeel echt doet, of personeel een eigen ingang
+   krijgt zonder toegang tot de rest (nu is er één wachtwoord), en waarop ze het bedienen (telefoon, tablet,
+   computer). Het idee erachter, door Claude voorgesteld en nog niet door hem bevestigd: twee lagen (dagelijks
+   voor personeel, instellen voor hem) met standen die hij zelf klaarzet.
+   **Uitgebreid, ook als ontwerp** (12 december; de eigenaar: "maak ook even uitgebreid als mockup"). De
+   schakelaar wisselt nu echt tussen de twee weergaven, in hetzelfde bestand en in dezelfde lichte stijl; wat je
+   in de ene kiest staat ook in de andere (alleen op de pagina, er wordt nog steeds niets gelezen of verstuurd).
+   De eerste indeling (links alle schermen onder elkaar: Lobby, de hoeken, Lichtkranten, Standen) wees hij af:
+   "ik zou bij uitgebreid wel de tabbladen behouden. laptops - programmascherm & ipads - lichtkrant omdat dit 3
+   echt totaal andere toepassingen zijn, en bij laptops, links de 'online zijnde' laptops." **Zo is het nu, stel de
+   lijst met alle schermen door elkaar niet opnieuw voor:** bovenaan drie tabbladen (*Laptops*, *Programmascherm &
+   iPads*, *Lichtkranten*), en alleen bij Laptops links de laptops die online zijn. Keuzes van Claude daarbij: het
+   derde tabblad heet Lichtkranten (meervoud, zoals in het huidige paneel; hij schreef "lichtkrant"); Standen is
+   een kleine vierde knop rechts naast de tabbladen, met een stippelrand (hij noemde drie tabbladen; Standen stond
+   al in het ontwerp en is niet weggehaald); in Simpel heet de tegel nog Lobby. Binnen een tabblad is alles
+   **verdeeld over een paar onderdelen** in plaats van één lange kolom kaarten. Een laptop: bovenaan wat er nu
+   speelt (schermpje, voortgang, Vorige, Volgende, +30 s, Spring naar), daaronder *Wat speelt* (Films per map,
+   Speellijst, YouTube, Uitgelicht), *Tekst* (uit / af en toe / altijd met de seconden, filmprogramma of eigen
+   tekst met kleur, letter en regels), *Afbeelding* en *Plek en grootte* (wat je verplaatst, pijltjes, negen vaste
+   plekken, grootte). Programmascherm & iPads: *Weergave* (welke films opvallen, effect, afgelopen films), *Achtergrond* (video of
+   kleur), *Plek en grootte* (per scherm: lobby, verdieping 3 en de iPads; zie verderop). Lichtkranten: de zes rode regels bovenaan, dan
+   *Tekst* (zes invulregels met 'past' of 'te lang', de films met knopjes 1 tot 6), *Letter* (lettertype,
+   grootte, lengte van de kopieerregel), *Beweging* (het logo) en *Ophalen* (kopieerregel, kale regel, gifje).
+   *Standen*: de lijst met de snelle knoppen van Simpel, met Aanpassen en Nieuwe stand (alleen de lijst; het
+   scherm om een stand te maken is nog niet getekend). Bewust weggelaten uit het ontwerp: de kleine uitleg bij
+   elk onderdeel (zijn klacht), en 'past' is hier een voorbeeld (het telt tekens van de puntjesletter, niet het
+   echte lettertype). Het adres onthoudt waar je bent (`beheer_gui.php#uitgebreid/laptops/nintendo/tekst`), zodat je een
+   plek kunt doorsturen of opnieuw laden. Nagekeken in de browser op 1280, 800 en 375 breed: elke knop, typen
+   met vreemde tekens (wordt als tekst getoond), niets valt buiten het scherm, geen foutmeldingen. Niet getest:
+   op de hosting, op een echte telefoon of tablet. Wat hij nog moet zeggen: of de onderdelen binnen een tabblad
+   zo goed zijn, wat er in Simpel hoort en wat alleen in Uitgebreid, en of Uitgebreid ook zo licht mag of donker
+   moet blijven.
+   **Standen: nog niets besloten** (12 december). De eigenaar: "die standen moeten we het nog over gaan hebben,
+   dus dat wordt nog helemaal opnieuw bediscussierd". 'Snel kiezen' in Simpel en de knop Standen in Uitgebreid
+   zijn dus alleen een eerste idee van Claude. Werk ze niet verder uit en bouw er niets op voort tot dat gesprek
+   geweest is; ze staan nog in het ontwerp omdat hij niet vroeg ze weg te halen.
+   **Standen weg, opdrachten in Simpel** (12 december, later). De eigenaar: "standen mag weg." En: "bij simpel
+   gaan we opdrachten geven die in uitgebreid geconfigureerd zijn, en dus detaillistisch in te stellen. maak twee
+   drie knoppen even als voorbeeld, die logisch lijken." Uit het ontwerp zijn daarom 'Snel kiezen' in Simpel en
+   de knop Standen in Uitgebreid weg (wat hierboven over standen staat is dus geschiedenis; stel standen niet
+   opnieuw voor). In Simpel staat nu bovenaan **Opdrachten** met drie voorbeelden die Claude koos: *Films in de
+   hoeken*, *Haardvuur in de hoeken*, *Vroeg Pieken uitlichten*. Een opdracht is een knop die iets doet en blijft
+   niet ingedrukt staan (een stand was een toestand).
+   **Opdrachten maken we in de broncode, niet in het paneel** (12 december, later). Claude tekende eerst bij
+   elk scherm in Uitgebreid een onderdeel Opdrachten (een lijst, vinkjes voor wat de opdracht zet, een naam, de
+   knop Opdracht maken), na zijn antwoorden "Bij het scherm zelf" en "Ja, dat mag" op vragen van Claude. Daarop
+   zei hij: "je denkt wel wat te moeilijk wij gaan later voor de simpel nog opdrachten maken. het hoeft niet 1
+   groot edit samenstel programma te worden. dat zullen wij veel vaker aanmaken in claude, hier dus zelf met
+   broncode." Dat onderdeel is weer uit het ontwerp gehaald. **Stel geen scherm voor om opdrachten in het paneel
+   te maken of aan te passen:** een opdracht schrijven we samen in de broncode, en welke er komen is voor later.
+   De drie knoppen in Simpel zijn alleen voorbeelden. Wat hij zei over wat een opdracht is: "je maakt een
+   opdracht door de huidige instellingen als maak opdracht toe te kennen" (een opdracht zet een scherm op een
+   vaste, vooraf bedachte instelling). Aantekeningen voor de bouw: `todo.md`, deel 6.
+   **Laptops, Wat speelt** (12 december). De eigenaar: "bij laptops wil ik bij wat er speelt speellijst en films
+   onder 1 tab, eerst speellijsten daarna losse films. bij youtube wil ik alleen de link toevoegen en eronder
+   moet je op afspelen aanklikken. bij uitgelicht hebben we maken (dit kan nog niet) en afspelen (dat kan nu al
+   wel). bij maken gaan we een lijst zien met alle unieke films in de lijst OF een link die we van de website
+   meegeven. die moet dan 'gaan maken' maar dit hebben we nog als todo." In het ontwerp heeft *Wat speelt* nu
+   drie tabjes: **Films** (eerst Speellijsten, dan Losse films per map), **YouTube** (link plakken en Toevoegen:
+   dat zet hem alleen in de lijst; eronder per video Afspelen en een kruisje) en **Uitgelicht** (Afspelen, en
+   daaronder Maken met het merkje 'komt nog': een vak voor een link van lab-1.nl en de lijst met unieke films,
+   elk met een knop Maken die alleen 'komt nog' zegt). Keuzes van Claude: een tabje openen start niets op de
+   laptop (eerst was het tabje kiezen hetzelfde als afspelen), op het tabje van wat er speelt staat 'speelt nu',
+   de stopknop staat er alleen als YouTube of een uitgelichte film speelt, en Afspelen staat boven Maken. Voor de
+   bouw: het echte paneel speelt een YouTube-link nu meteen af en bewaart hem dan; alleen bewaren moet erbij
+   (`todo.md`, deel 4). 'Gaan maken' is een open todo (`todo.md`, deel 5; zie ook punt 10 hierboven).
+   **Lichtkranten in het ontwerp** (12 december, na zijn besluit in hoofdstuk 8): "Lengte van de kopieerregel" is
+   eruit; achter elke invulregel staat hoeveel lampjes de tekst gebruikt van de 264 (groen of rood; een voorbeeld
+   met de puntjesletter), zonder grens in tekens; het onderdeel *Ophalen* heet nu *Gifje* en toont alleen de vaste
+   maten (264 bij 11, 1584 bij 11) en het adres van het gifje. De kopieerregel en de kale regel heeft Claude uit
+   het ontwerp gelaten; of ze ook echt weg mogen is nog niet gevraagd.
+   **Lichtkranten automatisch** (12 december). De eigenaar: "bij tekst in de lichtkrant gaan wij automatisch
+   kijken naar de films van de aankomende nacht, pas nadat het donker is. dus vaak wat er speelt vanaf 1900. je
+   moet wel kunnen editen, maar veel moet dus automatisch gaan. je gaat dus een soort aanvulknoppen (redelijk
+   zoals dit nu werkt) krijgen en dat je in de regels kunt schrijven (wat al kan). er moet dus wel een vinkje
+   (automatisch) staan." In het ontwerp staat nu bovenaan het onderdeel Tekst een vinkje **Automatisch** ("Films
+   van vanavond, vanaf 19:00"; in het voorbeeld staat de film van 18:35 dus niet op een lichtkrant). Keuzes van
+   Claude, nog niet door hem beoordeeld: lichtkrant 1 krijgt de eerste film, 2 de tweede (niets schuift op);
+   achter elke regel een knopje **auto** of **zelf**: typen, een film erop zetten of het kruisje maakt de regel
+   'zelf' en dan blijft hij staan, een tik op het knopje geeft hem terug; de aanvulknop heet "Films vanaf 19:00 →
+   1 tot 6"; Alles leegmaken zet Automatisch uit. Simpel is niet veranderd. Voor de bouw is het grote punt dat
+   Automatisch op de server moet gebeuren (het paneel staat 's nachts niet open; nu maakt de browser de regels
+   op), en er ligt een botsing met zijn eis "nooit stil inkorten": bij Automatisch is er niemand om een inkorting
+   goed te keuren. Dat en zeven andere vragen (wat is donker, wat staat er overdag, films na middernacht, loopt
+   het mee, meer dan zes films, hoe lang blijft een eigen regel) staan in `todo.md`, deel 2. Vraag ze voor je bouwt.
+   **Verdieping 3, en Video bij 'Wat verplaats je?'** (12 december). De eigenaar: "bij Wat verplaats je? moet ook
+   video staan", en: "Voor lobby moet ik ook verdieping 3 hebben. verdieping 3 werkt hetzelfde als lobby scherm,
+   maar je moet hem wel los kunnen aanpassen." Er komt dus een **tweede programmascherm, op verdieping 3**. In het
+   ontwerp (tabblad Programmascherm & iPads, Plek en grootte) staat bij 'Welk scherm?' nu Lobby, Verdieping 3,
+   iPad zaal 1, 2, 3 en 4 & 5, elk met een eigen plek en grootte; in de kop staan 'Lobby openen' en 'Verdieping 3
+   openen'. Bij 'Wat verplaats je?' staan nu de onderdelen die het beheer van lobby-video al kent (`$SCHERMEN` in
+   `lobby-video/config.php`): lobby en verdieping 3 Geheel, Video, Klok, Titel, Lijst; een iPad Geheel, Video,
+   Klok, Lijst, Cijfer; iPad zaal 4 & 5 een lijst en een cijfer per zaal. Het ontwerp had alleen Geheel, Titel en
+   Lijst: Video, Klok en Cijfer waren door Claude vergeten, niet weggelaten. Op de vraag wat bij verdieping 3 los
+   moet kunnen (alleen plek en grootte, of ook de achtergrond) koos hij **"Ook achtergrond"**: verdieping 3 heeft
+   een eigen plek en grootte en een eigen achtergrond (video of effen kleur). In het ontwerp staat in het
+   onderdeel Achtergrond daarom ook 'Welk scherm?': *Lobby en iPads* (de iPads doen mee met de lobby, zoals nu)
+   of *Verdieping 3*; de twee schermkeuzes lopen gelijk. Welke films opvallen, het effect en de afgelopen films
+   blijven voor alle schermen samen (daar is niet apart naar gevraagd; het volgt uit zijn keuze). Op de vraag of
+   verdieping 3 ook een tegel in Simpel krijgt: **"Ja, tegel erbij"**. Simpel heeft nu vijf tegels (Lobby,
+   Verdieping 3, Nintendo-hoek, Scène-hoek, Lichtkranten). Keuze van Claude: in het vak van Verdieping 3 staat
+   alleen de achtergrond (Video of Effen kleur); 'Welke films vallen op?' staat alleen bij Lobby en geldt voor
+   beide. Bij de
+   laptops staat Video niet bij 'Wat verplaats je?': dat kan daar nu niet, en hij zei het bij het
+   programmascherm. Niets gebouwd: in het echte lobby-video bestaat verdieping 3 nog niet en is er één
+   achtergrond voor alles. Wat er moet veranderen en wat eerst gevraagd moet worden staat in `todo.md`, deel 3.
+   **`todo.md` in de PHP-map** (gevraagd door de eigenaar: "schrijf het op voor als we het gaan bouwen, in een
+   todo.md"): wat er voor de bouw besloten is, met per bestand wat er voor de lichtkranten moet veranderen, wat
+   eerst gevraagd moet worden en wat nog niet besloten is. Lees dat voor je aan het paneel begint en houd het bij.
+   Deel 0 daarvan is de stand van de bouw.
+   **De bouw is begonnen** (12 december). Op de vraag van Claude of het ontwerp af was en of de bouw in
+   `beheer_gui.php` mocht, naast het oude paneel: "ja begin met bouwen, en inderdaad de huidige index.php niet
+   aanraken. bouw hem gewoon in beheer_gui.php". Dus: **`index.php` blijft zoals hij is** (niet aanpassen, ook niet
+   om naar het nieuwe paneel te verwijzen, tenzij hij het vraagt), het nieuwe paneel groeit in `beheer_gui.php`, en
+   het ontwerp van voor de bouw is bewaard als `beheer_gui_ontwerp.php` (om terug te kijken; hoeft niet naar de
+   hosting). Het nieuwe paneel gebruikt de login en de `api.php` van het oude; aan de speler is niets veranderd.
+   **Wat er nu echt werkt**: inloggen (je komt terug op de plek uit het adres); Simpel met de drie
+   voorbeeld-opdrachten, een tegel per laptop en per laptop Films, Haardvuur, Uitgelicht, Eigen tekst, Vorige en
+   Volgende film en het filmprogramma Uit / Af en toe / Altijd; Uitgebreid, tabblad Laptops: links de laptops, de
+   kop met wat er speelt en de voortgang (Vorige, Volgende, +30 s, Spring naar), het onderdeel Wat speelt (Films:
+   speellijsten en losse films per map; YouTube: toevoegen, afspelen, stoppen, uit de lijst halen; Uitgelicht:
+   afspelen, stoppen, scènes) en het onderdeel Tekst (uit / af en toe / altijd, de seconden, filmprogramma of
+   eigen tekst, welke films opvallen, afgelopen films, kleur, letter en links / midden / rechts). **Nog niet
+   gebouwd**, in de pagina gemerkt met "komt nog" en een link naar het oude paneel: Afbeelding, Plek en grootte,
+   'per regel anders' van de eigen tekst, het tabblad Programmascherm & iPads (met verdieping 3), het tabblad
+   Lichtkranten, Uitgelicht maken, en de echte opdrachten voor Simpel. Bovenaan de pagina staat "In aanbouw".
+   Eén ding kwam erbij in `api.php`: YouTube toevoegen zonder af te spelen (hoofdstuk 4); het oude paneel merkt
+   daar niets van. **Keuzes van Claude, nog niet door hem beoordeeld**: (1) één wachtwoord, hetzelfde als het
+   oude paneel (de vraag of personeel een eigen ingang krijgt staat nog open); (2) de vriendelijke namen van de
+   laptops (`NAMEN`: Nintendo-hoek, Scène-hoek), de video van het haardvuur (`HAARDVUUR`, zijn voorbeeld
+   `bFivPcgQARo`) en de opdrachten (`OPDRACHTEN`) staan bovenin het script van `beheer_gui.php`, in de broncode
+   zoals hij dat voor de opdrachten wilde; (3) de drie opdrachten gelden voor alle laptops die online zijn en de
+   pagina stuurt ze zelf, laptop voor laptop; "Films in de hoeken" stopt alleen YouTube en Uitgelicht en laat de
+   tekst met rust; lukt het op een laptop niet (oude speler zonder YouTube), dan noemt de melding die laptop en
+   gaat de rest door; (4) laptops die niet reageren blijven 12 uur staan onder "Reageert niet", met wanneer ze
+   het laatst gezien zijn (hij vroeg alleen om de laptops die online zijn); (5) in Simpel zet Films de laptop
+   helemaal terug: YouTube en Uitgelicht stoppen en een eigen tekst gaat van het scherm, maar blijft in het vak
+   staan voor de volgende keer; (6) onderaan een link naar het oude paneel en Uitloggen. **Voor wie verder
+   bouwt**: de pagina tekent elk stuk opnieuw als de stand van de laptops verandert (elke 3 seconden opgehaald);
+   wat iemand typt staat daarom niet in de HTML maar in `velden` en wordt na het tekenen teruggezet, met de
+   cursor (`vulVelden`); een map met films openen doet de pagina zelf (`mapOpen`), anders klapt hij bij elke
+   verversing dicht; een antwoord van `action=players` dat al onderweg was toen er een opdracht verstuurd werd,
+   wordt weggegooid (anders springt een knop even terug); het script gebruikt geen `?.` en `??` (oudere iPads).
+   Alles wat van buiten komt (namen van films en laptops, titels van YouTube, getypte tekst) gaat door `esc()`.
+   **Getest** met een kopie van het paneel (`php -S`, verzonnen wachtwoord en sleutel) en vier nep-laptops die
+   zich melden zoals de speler: elke knop, een film met `<`, `&` en `"` in de naam, een laptop zonder YouTube, een
+   laptop die niet reageert, een YouTube-video die niet lukt, een verlopen login, en de breedtes 1280, 800 en
+   375. **Niet getest**: de hosting, de echte laptops, een echte telefoon of tablet, Safari. Naar de hosting
+   moeten `beheer_gui.php` en `api.php`. Vragen die nog bij hem liggen (geen houdt de bouw tegen): of personeel
+   een eigen wachtwoord krijgt dat alleen Simpel laat zien; of verdieping 3 een liggend scherm is zoals de lobby;
+   en of Automatisch op de lichtkranten een titel die niet past zelf mag inkorten met … (zijn eis was "nooit stil
+   inkorten", en 's nachts is er niemand om het goed te keuren).
 
 ## 11. Dit bestand bijhouden
 
