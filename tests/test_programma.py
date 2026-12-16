@@ -27,6 +27,12 @@ def test_feed_wordt_in_dagen_en_films_geknipt() -> None:
     assert (f.tijd, f.titel, f.zaal) == ("17:45", "Naza", "Cinema 2 (Boutique)")
 
 
+def test_voorpremiere_gaat_altijd_weg() -> None:
+    titels = ["Voorpremiere: You can see everything", "VOORPREMIÈRE - Film", "Voorpremiere: Dune: Part Three", "Voorpremiere", "De voorpremiere: film"]
+    dagen = lees_feed("Vandaag\n" + "\n".join(f"20:45\t    {t}        Cinema 3" for t in titels))
+    assert [f.titel for f in dagen[0].films] == ["You can see everything", "Film", "Dune: Part Three", "Voorpremiere", "De voorpremiere: film"]
+
+
 def test_lijst_overdag_met_geschiedenis_en_highlightgroepen() -> None:
     lijst = stel_lijst_samen(lees_feed(FEED), nu="18:00", geschiedenis=120)
     assert lijst.titel == "LAB-1 Cinema Today" and lijst.titel_groot is None

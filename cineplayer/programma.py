@@ -36,6 +36,8 @@ CACHE_FILE = APP_ROOT / "programma-cache.json"
 _RE_FILM = re.compile(r"^(\d{1,2}:\d{2})\s+(.+?)\s{2,}(Cinema.*)$", re.U)
 _RE_TAG = re.compile(r"<[^>]+>")
 _RE_HAAKJES = re.compile(r"\s*\(.*?\)\s*$", re.U)
+# "Voorpremiere: " voor een titel gaat altijd weg (wens van de eigenaar, 16 december)
+_RE_VOORPREMIERE = re.compile(r"^Voorpremi(?:e|è|e\u0300)re\s*[:–-]\s*(?=\S)", re.I)
 
 
 @dataclass
@@ -82,7 +84,7 @@ def lees_feed(tekst: str) -> list[Dag]:
         m = _RE_FILM.match(regel)
         if m:
             if dag is not None:
-                dag.films.append(Film(m.group(1), m.group(2).strip(), m.group(3).strip()))
+                dag.films.append(Film(m.group(1), _RE_VOORPREMIERE.sub("", m.group(2).strip()), m.group(3).strip()))
             continue
         if dag is not None and dag.films:
             dagen.append(dag)

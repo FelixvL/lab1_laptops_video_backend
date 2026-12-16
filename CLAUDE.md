@@ -212,6 +212,12 @@ de lobby-website.
   beide; dat is aan de eigenaar gemeld. Draai het omkeren niet terug zonder het hem te vragen.
   Nog onbekend: of het programma op de laptop een bewegende GIF goed afspeelt en de COM-poort 10 beelden
   per seconde bijhoudt, of hij dit mooi vindt (snelheid, grootte, hoe vaak), en of de letter zo goed is.
+  **Alles in hoofdletters** (16 december, zijn vraag: "bij de lichtkrant wil ik een vinkje, dat alles met hoofletters
+  wordt geschreven"). Een vinkje in het nieuwe paneel (Lichtkranten, Tekst, boven de zes regels); geldt voor alle zes,
+  ook voor wat Automatisch erop zet. De tekst zelf blijft bewaard zoals hij getypt is: vinkje uit en alles staat er
+  weer als eerst. Hoofdletters zijn breder: past iets niet meer, dan komt het venster "Zo goedkeuren" (Automatisch kort
+  zelf in). Keuzes van Claude: de plek van het vinkje; de ß blijft een ß. In Bebas Neue zie je geen verschil (die heeft
+  alleen hoofdletters), en een hoofdletter met een accent is wat lager (hierboven uitgelegd).
 - **Er zijn sinds 12 december twee panelen naast elkaar.** Het oude, `index.php` (donker, de tabbladen
   hierboven; dat kan alles), en het nieuwe, **`beheer_gui.php`** (licht, grote knoppen, de weergaven Simpel en
   Uitgebreid), dat in aanbouw is: de laptops, de lichtkranten en het programmascherm werken daar (13
@@ -318,6 +324,10 @@ de lobby-website.
   het volgende. Bij Af en toe staat er elke keer dat de tekst verschijnt een ander evenement. Het paneel laat de lijst
   zien met het evenement van nu gemarkeerd; plek en grootte stel je in onder Plek en grootte. De laptop haalt alles
   zelf op bij lab-1.nl en toont bij een storing wat hij bewaard had; zijn er geen evenementen, dan blijft de film schoon.
+  **Als stomme film** (16 december): bij "Hoe ziet het eruit?" kies je *Met poster* of *Stomme film*. Dan is elk evenement
+  een tussentitel die het hele scherm vult: zwart, met een sierlijst, de naam en daaronder wanneer (datum en aanvang),
+  geen poster en geen tekst, met korrel, krasjes en een beetje flakkeren. Bij Altijd om en om 10 seconden kaart en 10
+  seconden film; bij Af en toe gelden de seconden van het paneel. Plek en grootte zijn er dan niet.
 - **Afbeelding over de video** (8 december): op het paneel, in de kaart "Afbeelding over de video" (boven
   Uitlijnen), upload je een afbeelding: PNG, JPG, GIF of WebP, hooguit 8 MB. Hij staat dan meteen over de film
   op de gekozen laptop. **Een PNG met doorzichtige delen blijft doorzichtig**: daar zie je de film doorheen. De
@@ -453,7 +463,9 @@ Opdracht (zie `KioskWindow.apply_command`):
   ervoor laat het veld weg en toont de tekst wit in het midden (het paneel zegt dat dan). Een paneel
   van ervoor stuurt het veld niet: dan geldt de standaard hierboven.
 
-- `evenementen` (in `overlay`, 16 december): `{aan, s, x, y}`: de evenementen van LAB-1 in plaats van het programma.
+- `evenementen` (in `overlay`, 16 december): `{aan, vorm, s, x, y}`: de evenementen van LAB-1 in plaats van het programma.
+  `vorm` = `poster` (standaard) of `stom` (als stomme film: vult het hele scherm, `s`, `x` en `y` tellen dan niet maar
+  blijven bewaard; een speler van ervoor laat `vorm` weg in zijn status en toont de posters, het paneel zegt dat).
   `s` = grootte in procent van de standaard (40..200), `x`, `y` = de plek binnen de vrije ruimte zoals bij
   `eigen_opmaak` (standaard -50/50: linksonder). Het paneel stuurt `evenementen` bij `cmd: overlay`; alleen de
   meegestuurde velden veranderen; iets ongeldigs wordt geweigerd. **Er staat één ding**: `aan: true` maakt `eigen_tekst`
@@ -554,7 +566,9 @@ iemand iets opslaat, met elk paneel en elke `api.php`. Verder: `index.php` is ve
 niet kent: dan is alles de lobby). Een iPad blijft `ipad.php?zaal=N`.
 
 **Tabblad Lichtkranten** (sessie plus CSRF): `GET api.php?action=lichtkrant` geeft
-`{tekens, rijen[6], films[6], regels[6], animatie, letter, maat, bijgewerkt}`; `maat` is de lettergrootte in het
+`{tekens, rijen[6], films[6], regels[6], animatie, letter, maat, hoofdletters, bijgewerkt}`; `hoofdletters` (true of
+false, 16 december) zet alleen `regels` in hoofdletters (`rijen` blijft zoals getypt; het gifje tekent `regels` en hoefde
+dus niet te veranderen; `kan_hoofdletters` zegt dat `api.php` en `lib.php` het kennen); `maat` is de lettergrootte in het
 gifje: de hoogte van een hoofdletter in lampjes, het getal 7 tot en met 11 (11 ook als er niets gekozen is of er
 iets ongeldigs staat); heeft het lettertype die grootte niet, dan neemt het gifje de grootste die kleiner is,
 anders de kleinste die er is; `letter` is het lettertype in het
@@ -567,7 +581,7 @@ bestaat) of een naam uit `lichtkrant_letters.php` (`bebas`, `bebasvet`, `arial`,
 één film of null, wordt nog gelezen). `rijen[i]` is de tekst zonder opvulling; bij twee films zet het
 paneel daar de ruimte tussen de films al in. `regels[i]` is wat er echt op de lichtkrant moet staan:
 `rijen[i]` in het midden, met spaties opgevuld tot precies `tekens` (oneven rest: de extra spatie
-rechts). `POST api.php?action=lichtkrant` met `{csrf, tekens?, rijen?, films?, animatie?, letter?, maat?}` (een `letter` die het paneel niet kent wordt geweigerd; `maat` moet het getal 7 tot en met 11 zijn, iets anders wordt geweigerd; alleen de
+rechts). `POST api.php?action=lichtkrant` met `{csrf, tekens?, rijen?, films?, animatie?, letter?, maat?, hoofdletters?}` (een `letter` die het paneel niet kent wordt geweigerd; `maat` moet het getal 7 tot en met 11 zijn, iets anders wordt geweigerd; alleen de
 meegestuurde velden veranderen; `animatie` moet het getal 0, 1 of 2 zijn, iets anders wordt geweigerd) bewaart
 `data/lichtkranten.json` (meer dan twee films op één lichtkrant wordt geweigerd).
 (De twee pagina's hieronder, `lichtkrant.php` en `lichtkrant_raw.php`, zijn op 13 december weggehaald; ze
@@ -632,6 +646,7 @@ cineplayer/
   programma.py           feed lab-1.nl/list2 lezen; lijst, titel en highlight zoals index.php van de site
   evenementen.py         evenementen zonder Qt: list3, de voorpagina en de pagina's van lab-1.nl lezen, bewaren, kiezen wat er komt
   overlay.py             tekstlaag tekenen als QImage: Bebas Neue, maten uit de CSS van de site
+  stomme_film.py         evenement tekenen als tussentitel van een stomme film (acht versies die elkaar afwisselen)
   tekstlaag.py           tekstlaag bijhouden: feed per minuut, hertekenen, miniatuur, in mpv zetten, faden
   ritme.py               ritme van de stand 'af en toe': fase en dekking op tijdstip t (geen Qt)
   scherm.py              op welk scherm de speler komt: instelling, of waar het cmd-venster stond
@@ -645,7 +660,7 @@ cineplayer/
   afbeelding_laag.py     afbeeldingen over de film: ophalen in een eigen draad, inlezen, samen als één laag in mpv (onder de tekst)
   main_window.py         KioskWindow: alles aan elkaar; opdrachten toepassen; status
   settings_window.py     het kleine instellingenvenster na het kruisje
-fonts/                   Bebas Neue en Unibody 8 Pro (van de lobby-website)
+fonts/                   Bebas Neue en Unibody 8 Pro (van de lobby-website), Della Respira (stomme film; vrije licentie, SIL OFL)
 beeld/lab1-logo.png      het LAB-1-logo, wit op doorzichtig (van de site, vergroot en strak gemaakt)
 spotlight/<naam>/        één spotlight: film.json, poster, trailer.mp4 en eventueel foto's. In git: behemoth, vroegpieken
 tools/dev_server.py      bootst api.php na op poort 8765, zonder login, meerdere spelers
@@ -921,6 +936,27 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
   arrenslee (en daarna om de twee tot vier minuten; de pagina herlaadt zelf elke vijf minuten). Alles staat **achter** de
   tekst. Geen geluid, en het gaat niet vanzelf aan of uit met de datum. Alleen in lobby-video (`config.php` en
   `index.php`), niet op de laptops.
+- **Tweede kerstvariant, Kerst met grapjes** (16 december). De eigenaar: "bij een tweede variant voor de kerst, mogen de
+  lampjes helemeaal rondom, wel sneeuw, en daar mag je af en toe iets grappigs doen, een kerstman die om de hoek kijkt,
+  een sneeuwpop die iets grappigs doet en iets met een arreslee, het mag komisch zijn, met enige regelmaat, niet te vaak",
+  "bij de tweede hoeft niet dat blauwe te hebben" (dus geen waas) en "de kerstman en sneeuwpop mogen best voor de letters
+  komen". Een apart effect (`kerst2`) naast Kerst, dat bleef zoals het was. Keuzes van Claude: zeven grapjes op vaste
+  volgorde (kerstman om de hoek, sneeuwpop niest, slee met een vergeten rendier, kerstman ondersteboven, sneeuwballen,
+  rendier in de slee en de kerstman trekt, kerstman om de andere hoek), het eerste na 12 seconden en daarna ongeveer één
+  per minuut, nooit twee tegelijk; de sneeuw en de lampjes blijven achter de letters.
+- **Stomme film** (16 december). De eigenaar: "maak voor de evenementen op de laptops, een variant die dat lettertype en de
+  verschijningsvorm heeft van de stomme film. alleen het evenement en de datum, niet de poster." Het lettertype Della
+  Respira is na zijn "Ja, haal op" opgehaald bij Google Fonts. Keuzes van Claude, nog niet door hem beoordeeld: een
+  schermvullende zwarte kaart (dat mag hier: het is een tussentitel, geen donkere laag over de film), de aanvangstijd bij
+  de datum, om en om 10 seconden kaart en film bij Altijd, ook als er maar één evenement is. Bekeken en afgevallen:
+  Federant (de V lijkt op een U) en Goudy Bookletter (de 1 lijkt op een I).
+- **"Voorpremiere:" gaat altijd weg** (16 december). De eigenaar, bij "Voorpremiere: You can see everything": "mag
+  voorpremiere altijd weg, dan alleen de filmtekst". Claude vatte dat op als: overal waar het filmprogramma komt. Het
+  gebeurt bij het inlezen van `list2`, op drie plekken met dezelfde regel: `kale_titel()` in `lib.php` (lichtkranten en
+  panelen), `kaleTitel()` in `lobby-video/index.php` (lobby, verdieping 3, iPads) en `_RE_VOORPREMIERE` in
+  `programma.py` (laptops). Alleen vooraan en met `:` of een streepje erachter. Op een lichtkrant die 'zelf' is blijft de
+  oude tekst staan tot de film er opnieuw op gezet wordt. Naar de hosting: `lib.php` in `/lab-1/laptops/` en `index.php` in
+  `/lab-1/lobby-video/`; op de laptops `git pull`.
 - **Simpel is leeg** (16 december). De eigenaar: "ik wil simpel nog even leeg, daar gaan we in de toekomst nog heel
   stapsgewijs dingen aan toevoegen." De opdrachten, de tegels en de vakken van Simpel zijn helemaal uit
   `beheer_gui.php` gehaald (niet verborgen); alleen de schakelaar en een leeg `<div id="simpel">` staan er nog. Alles wat
@@ -1178,6 +1214,17 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
   Halloween (gemeten op de ontwikkel-Mac: 2,9 tegen 4,3 seconden rekentijd per 10 seconden; Geen 1 tot 2). Witte
   sneeuw onderin maakte een volle lijst onleesbaar: houd grote vlakken donker. De slee meteen zien: typ
   `lobbyKerstSlee()` in de console van de pagina.
+- **Kerst met grapjes** (`kerst2` in lobby-video): het script is van Kerst geleend (dezelfde sneeuw, zonder de slinger en
+  de slee), de rest staat in een eigen stuk CSS en een eigen scriptblok (`.k2-…`). De figuren staan in `#k2-voor`, boven
+  de tekst (`z-index: 4`); wie in de sneeuw staat wordt onderaan afgesneden (`clip-path`), want de sneeuwgrond ligt
+  achter de tekst. Een grapje meteen zien: `lobbyKerstGrap(0)` tot en met `(6)` in de console van de pagina. Welk
+  grapje aan de beurt is staat in `sessionStorage`, omdat de pagina elke vijf minuten herlaadt.
+- **Stomme film in mpv**: de kaart leeft doordat de speler tien keer per seconde een andere van acht getekende versies
+  neerzet (hele schermen: meer werk voor een trage laptop dan de gewone tekst). Faden gaat via zwart (`via_zwart`):
+  eerst de film naar zwart, dan de kaart erin. Della Respira mist ’ “ ” … en –: die worden gewone tekens.
+- **Hoofdletters op de lichtkrant**: PHP en paneel gebruiken dezelfde lijst (`LICHTKRANT_HOOFD`), anders klopt het rekenen
+  in lampjes niet met het gifje (nagekeken: 800 keer gelijk). Het oude paneel (`index.php`) kent het vinkje niet en rekent
+  met kleine letters: staat het aan, dan kan een film die je daar toekent rechts wegvallen; het nieuwe paneel toont dat rood.
 - **"De lobby reageert niet, en verdieping 3 verandert de lobby mee"** (gemeld op 16 december): dat scherm opent dan het
   gewone adres, en dat is verdieping 3. Kijk eerst in `lobby-video/config.json` (zonder inloggen te lezen) of `lobby` en
   `verdieping3` eigen getallen hebben, en open beide adressen; toen klopte dat allemaal en was het alleen het adres op de
@@ -1318,6 +1365,12 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
    `curl -s https://0111.nl/lab-1/lobby-video/ | grep -c ks-sneeuw` geeft dan 1 of meer. **Staat er sinds 16 december
    en is gekozen** (met curl gezien op de lobby, verdieping 3 en de iPads). Hoe het er op de echte schermen en op een
    echte iPad (Safari) uitziet heeft hij nog niet gezegd.
+   **Kerst met grapjes** staat er sinds 16 december ook (zonder inloggen: `curl -s https://0111.nl/lab-1/lobby-video/ |
+   grep -c 'k2-toneel voor'` geeft 1; dat zie je alleen zolang het effect gekozen is). Kopie van ervoor:
+   `__LAB1/lobby-video_kopie_16dec_2/`.
+   Voor de **stomme film** en **Alles in hoofdletters** (16 december): `beheer_gui.php`, `api.php` en `lib.php` in
+   `/lab-1/laptops/`, en voor de stomme film `git pull` op de laptops. Elke mix werkt: het paneel zegt welk bestand of
+   welke laptop achterloopt. Zonder inloggen zie je het niet; vraag hem of het vinkje aan blijft staan.
    Voor de **lege Simpel** (16 december): `beheer_gui.php` in `/lab-1/laptops/`. Zonder inloggen te zien:
    `curl -s https://0111.nl/lab-1/laptops/beheer_gui.php | grep -c '\.tegels'` geeft met de nieuwe versie 0.
    Controleer met curl of alles op de hosting staat: de opdracht moet de
@@ -1435,7 +1488,9 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
    En de **evenementen** (16 december): getest met de echte website, de echte spelercode en een nep-mpv tegen een
    proefpaneel. Nog niet in echte mpv op Windows gezien: het faden, de letter van de korte tekst (Segoe UI), en of een
    trage laptop het tekenen binnen de 2 seconden pauze haalt (op de Mac 0,05 tot 0,2 seconde). Naar de hosting:
-   `beheer_gui.php`, `api.php` en `lib.php`; op de laptops `git pull`.
+   `beheer_gui.php`, `api.php` en `lib.php`; op de laptops `git pull`. De **stomme film** is op dezelfde manier getest (met
+   de oude speler ernaast); in mpv op Windows nog niet gezien: of het beeld op een trage laptop vloeiend leeft en of de
+   film eronder dan niet hapert.
 10. **Spotlight met alleen een naam** (gevraagd als vraag, niet als opdracht, 4 december). Nu vult
    iemand de map met de hand. De filmpagina op lab-1.nl heeft alles behalve het trailerbestand en
    perscitaten: titel, poster, cast, regie, feiten, tekst en het YouTube-nummer van de trailer; een
