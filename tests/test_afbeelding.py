@@ -17,7 +17,7 @@ from PyQt6.QtWidgets import QApplication
 
 from cineplayer import afbeelding
 from cineplayer.afbeelding import AfbeeldingFout, naam_ok, naam_voor, pad_van, plek, soort_van
-from cineplayer.config import afbeelding_van, parse_overlay
+from cineplayer.config import AFBEELDINGEN_MAX, afbeelding_van, afbeeldingen_van, parse_overlay
 
 
 @pytest.fixture(scope="module")
@@ -213,7 +213,7 @@ def test_de_afbeelding_komt_op_maat_en_op_zijn_plek_met_doorzichtigheid(app, tmp
     png = plaatje()
     naam = naam_voor(png)
     a, ctrl, gehaald = laag(tmp_path, {naam: png})
-    a.configure({"naam": naam, "s": 40, "x": 50, "y": -50})
+    a.configure([{"naam": naam, "s": 40, "x": 50, "y": -50}])
     assert gehaald == [naam] and ctrl.gezet == []           # opgehaald, maar er speelt nog geen film
     assert a.status() == {"toestand": "klaar", "fout": ""}
     a.set_actief(True, 1920, 1080)
@@ -231,15 +231,15 @@ def test_verplaatsen_haalt_niet_opnieuw_op_en_schaalt_niet_opnieuw(app, tmp_path
     naam = naam_voor(png)
     a, ctrl, gehaald = laag(tmp_path, {naam: png})
     a.set_actief(True, 1920, 1080)
-    a.configure({"naam": naam, "s": 40})
+    a.configure([{"naam": naam, "s": 40}])
     eerste = ctrl.gezet[-1][0]
     seinen: list[int] = []
     a.veranderd.connect(lambda: seinen.append(1))
-    a.configure({"naam": naam, "s": 40, "x": -50, "y": 50})
+    a.configure([{"naam": naam, "s": 40, "x": -50, "y": 50}])
     assert ctrl.gezet[-1][0] is eerste and ctrl.gezet[-1][1:] == (0, 696)
-    a.configure({"naam": naam, "s": 40, "x": -50, "y": 50})         # dezelfde opdracht bij de volgende poll
+    a.configure([{"naam": naam, "s": 40, "x": -50, "y": 50}])         # dezelfde opdracht bij de volgende poll
     assert len(ctrl.gezet) == 2 and seinen == [1] and gehaald == [naam]
-    a.configure({"naam": naam, "s": 100, "x": 0, "y": 0})           # groter: wel opnieuw schalen
+    a.configure([{"naam": naam, "s": 100, "x": 0, "y": 0}])           # groter: wel opnieuw schalen
     assert (ctrl.gezet[-1][0].width(), ctrl.gezet[-1][1:]) == (1920, (0, 60))
 
 
@@ -247,7 +247,7 @@ def test_bij_een_andere_film_knippert_de_afbeelding_niet(app, tmp_path: Path) ->
     png = plaatje()
     naam = naam_voor(png)
     a, ctrl, _ = laag(tmp_path, {naam: png})
-    a.configure({"naam": naam})
+    a.configure([{"naam": naam}])
     a.set_actief(True, 1280, 720)
     a.set_actief(False)                     # zo begint elke wissel van film ...
     a.set_actief(True, 1280, 720)           # ... en meteen speelt de volgende
@@ -263,12 +263,12 @@ def test_weghalen_en_een_andere_kiezen(app, tmp_path: Path) -> None:
     een, twee = plaatje(), plaatje(300, 300)
     a, ctrl, gehaald = laag(tmp_path, {naam_voor(een): een, naam_voor(twee): twee})
     a.set_actief(True, 1920, 1080)
-    a.configure({"naam": naam_voor(een)})
-    a.configure({"naam": naam_voor(twee), "s": 50})
+    a.configure([{"naam": naam_voor(een)}])
+    a.configure([{"naam": naam_voor(twee), "s": 50}])
     assert (ctrl.gezet[-1][0].width(), ctrl.gezet[-1][0].height()) == (540, 540)
-    a.configure({"naam": ""})
+    a.configure([])
     assert ctrl.gezet[-1] is None and a.status() == {"toestand": "", "fout": ""}
-    a.configure({"naam": naam_voor(een)})                   # staat nog op de laptop: niet opnieuw ophalen
+    a.configure([{"naam": naam_voor(een)}])                   # staat nog op de laptop: niet opnieuw ophalen
     assert gehaald == [naam_voor(een), naam_voor(twee)] and ctrl.gezet[-1][0].width() == 768
 
 
@@ -278,11 +278,11 @@ def test_lukt_ophalen_niet_dan_staat_de_reden_in_de_status_en_komt_er_een_nieuwe
     bestanden: dict[str, bytes] = {}
     a, ctrl, gehaald = laag(tmp_path, bestanden)
     a.set_actief(True, 1920, 1080)
-    a.configure({"naam": naam})
+    a.configure([{"naam": naam}])
     assert a.status() == {"toestand": "fout", "fout": "Afbeelding: de afbeelding staat niet meer op het paneel"}
     assert ctrl.gezet == [] and a._later.isActive() and a._later.interval() == 10_000
     bestanden[naam] = png                   # het paneel heeft hem weer
-    a._haal_nu()                            # (wat de wekker na 10 seconden doet)
+    a._opnieuw()                            # (wat de wekker na 10 seconden doet)
     assert a.status() == {"toestand": "toont", "fout": ""} and len(ctrl.gezet) == 1 and gehaald == [naam, naam]
     a.sluit()
 
@@ -291,9 +291,9 @@ def test_een_bestand_dat_geen_afbeelding_is_wordt_niet_getoond_en_niet_steeds_op
     naam = "3f2a9c0d1b7e4a55.png"
     a, ctrl, _ = laag(tmp_path, {naam: b"dit is geen afbeelding"})
     a.set_actief(True, 1920, 1080)
-    a.configure({"naam": naam})
+    a.configure([{"naam": naam}])
     assert a.status()["toestand"] == "fout" and "kan deze afbeelding niet lezen" in a.status()["fout"]
-    a.configure({"naam": naam, "x": 10})
+    a.configure([{"naam": naam, "x": 10}])
     assert ctrl.gezet == []
 
 
@@ -320,13 +320,15 @@ def test_de_miniatuur_en_het_vak_gaan_mee_ook_als_de_tekst_uit_staat(app, tmp_pa
     a.veranderd.connect(t.afbeelding_veranderd)
     stand = {"aan": False, "afbeelding": {"naam": naam, "s": 40, "x": -50, "y": -50}}
     t.configure(stand)
-    a.configure(stand["afbeelding"])
+    a.configure([stand["afbeelding"]])
     t.set_actief(True, 1920, 1080)
     a.set_actief(True, 1920, 1080)
     st = t.status()
     assert st["afbeelding"] == {"naam": naam, "s": 40, "x": -50, "y": -50}
     assert st["afbeelding_staat"] == {"toestand": "toont", "fout": ""}
-    assert st["rects"] == {"afbeelding": {"x": 0.0, "y": 0.0, "w": 0.4, "h": 0.3556}}
+    vak = {"x": 0.0, "y": 0.0, "w": 0.4, "h": 0.3556}
+    assert st["rects"] == {"afbeelding": vak, naam: vak}    # de eerste ook onder de oude naam (het oude paneel)
+    assert st["afbeeldingen"] == [st["afbeelding"]] and st["afbeeldingen_staat"] == {naam: {"toestand": "toont", "fout": ""}}
     assert not st["klaar"] and not st["zichtbaar"]          # de tekst zelf staat uit
     import base64
     mini = QImage.fromData(base64.b64decode(st["preview"]))
@@ -349,15 +351,104 @@ def test_alleen_de_afbeelding_veranderen_tekent_de_tekst_niet_opnieuw(app, tmp_p
     t.set_actief(True, 1280, 720)
     a.set_actief(True, 1280, 720)
     t.configure(stand)
-    a.configure(stand["afbeelding"])
+    a.configure([stand["afbeelding"]])
     tekst = ctrl.tekst
     getekend: list[int] = []
     t.refresh = lambda *args, **kw: getekend.append(1)       # type: ignore[method-assign]
     stand = {**stand, "afbeelding": {"naam": naam, "x": 50, "y": 50}}
     t.configure(stand)
-    a.configure(stand["afbeelding"])
+    a.configure([stand["afbeelding"]])
     assert getekend == [] and ctrl.tekst is tekst            # de tekst is niet aangeraakt
     st = t.status()
-    assert st["afbeelding"]["x"] == 50 and set(st["rects"]) == {"eigen", "afbeelding"} and st["klaar"]
+    assert st["afbeelding"]["x"] == 50 and set(st["rects"]) == {"eigen", "afbeelding", naam} and st["klaar"]
     assert st["rects"]["afbeelding"]["x"] > 0.5
     t.stop()
+
+
+# ── meer afbeeldingen tegelijk (13 december) ────────────────────────────
+def test_de_lijst_uit_de_opdracht_en_een_paneel_dat_er_maar_een_kent() -> None:
+    namen = [f"{i:016x}.png" for i in range(12)]
+    een = {"naam": namen[0], "s": 30, "x": 5, "y": -5}
+    o = parse_overlay({"afbeelding": een})                          # een paneel van voor de lijst
+    assert o["afbeeldingen"] == [een] and o["afbeelding"] == een
+    o = parse_overlay({"afbeelding": {"naam": namen[9]}, "afbeeldingen": [een, {"naam": namen[1]}, {"naam": "../x.png"}, "onzin", een]})
+    assert [a["naam"] for a in o["afbeeldingen"]] == namen[:2]      # geen naam telt niet, dubbel telt één keer
+    assert o["afbeelding"] == een                                   # en de eerste van de lijst wint van het losse veld
+    o = parse_overlay({"afbeelding": een, "afbeeldingen": []})
+    assert o["afbeeldingen"] == [] and o["afbeelding"]["naam"] == ""
+    assert len(afbeeldingen_van({"afbeeldingen": [{"naam": n} for n in namen]})) == AFBEELDINGEN_MAX
+    assert afbeeldingen_van(None) == [] and parse_overlay(o) == o
+
+
+def test_meer_afbeeldingen_tegelijk_elk_op_zijn_plek_in_een_beeld(app, tmp_path: Path) -> None:
+    een, twee = plaatje(), plaatje(300, 300)
+    n1, n2 = naam_voor(een), naam_voor(twee)
+    a, ctrl, gehaald = laag(tmp_path, {n1: een, n2: twee})
+    a.set_actief(True, 1920, 1080)
+    a.configure([{"naam": n1, "s": 20, "x": -50, "y": -50}, {"naam": n2, "s": 20, "x": 50, "y": 50}])
+    assert gehaald == [n1, n2]
+    vel, x, y = ctrl.gezet[-1]
+    assert (vel.width(), vel.height(), x, y) == (1920, 1080, 0, 0)
+    assert vel.format() == QImage.Format.Format_ARGB32_Premultiplied
+    assert vel.pixelColor(960, 540).alpha() == 0                    # ertussen zie je de film
+    assert vel.pixelColor(380, 100) == QColor(255, 0, 0, 255)       # de eerste, linksboven (rechterhelft rood)
+    assert vel.pixelColor(1910, 1000) == QColor(255, 0, 0, 255)     # de tweede, rechtsonder
+    assert a.rects == {n1: {"x": 0.0, "y": 0.0, "w": 0.2, "h": 0.1778}, n2: {"x": 0.8875, "y": 0.8, "w": 0.1125, "h": 0.2}}
+    assert a.rect == a.rects[n1] and a.status()["toestand"] == "toont"
+    keer = len(ctrl.gezet)
+    a.configure([{"naam": n1, "s": 20, "x": -50, "y": -50}, {"naam": n2, "s": 20, "x": 50, "y": -50}])
+    assert len(ctrl.gezet) == keer + 1 and gehaald == [n1, n2]      # één keer opnieuw neergezet, niets opnieuw opgehaald
+    assert (ctrl.gezet[-1][0].height(), ctrl.gezet[-1][2]) == (216, 0)
+    a.configure([{"naam": n2, "s": 20, "x": 50, "y": -50}])         # de eerste weg: de andere blijft staan
+    assert ctrl.gezet[-1][1:] == (1704, 0) and set(a.rects) == {n2} and a.rect == a.rects[n2]
+    a.configure([])
+    assert ctrl.gezet[-1] is None and a.rects == {}
+
+
+def test_de_laatste_van_de_lijst_ligt_bovenop(app, tmp_path: Path) -> None:
+    rood = plaatje()                                                # rechterhelft rood
+    img = QImage(300, 300, QImage.Format.Format_ARGB32)
+    img.fill(QColor(0, 0, 255))
+    buf = QBuffer()
+    buf.open(QIODevice.OpenModeFlag.WriteOnly)
+    img.save(buf, "PNG")
+    blauw = bytes(buf.data())
+    n1, n2 = naam_voor(rood), naam_voor(blauw)
+    for volgorde, kleur in (([n1, n2], QColor(0, 0, 255)), ([n2, n1], QColor(255, 0, 0))):
+        a, ctrl, _ = laag(tmp_path, {n1: rood, n2: blauw})
+        a.set_actief(True, 1920, 1080)
+        a.configure([{"naam": n, "s": 50} for n in volgorde])       # allebei in het midden, over elkaar
+        vel, x, y = ctrl.gezet[-1]
+        assert vel.pixelColor(1000 - x, 540 - y) == kleur
+
+
+def test_een_afbeelding_die_niet_lukt_houdt_de_andere_niet_tegen(app, tmp_path: Path) -> None:
+    goed = plaatje()
+    weg, naam, rommel = "3f2a9c0d1b7e4a55.png", naam_voor(goed), "0123456789abcdef.gif"
+    bestanden = {naam: goed, rommel: b"geen afbeelding"}
+    a, ctrl, gehaald = laag(tmp_path, bestanden)
+    a.set_actief(True, 1920, 1080)
+    a.configure([{"naam": weg}, {"naam": rommel}, {"naam": naam, "s": 25}])
+    st = a.status_per_naam()
+    assert [st[n]["toestand"] for n in (weg, rommel, naam)] == ["fout", "fout", "toont"]
+    assert "staat niet meer op het paneel" in st[weg]["fout"] and "kan deze afbeelding niet lezen" in st[rommel]["fout"]
+    assert set(a.rects) == {naam} and a.rect is None and a._later.isActive()
+    assert gehaald == [weg, rommel, naam]
+    a.configure([{"naam": weg}, {"naam": naam, "s": 30}])           # een klik ertussen haalt de mislukte niet eerder op
+    assert gehaald == [weg, rommel, naam]
+    a._opnieuw()
+    assert gehaald[-1] == weg and len(gehaald) == 4
+    a.sluit()
+
+
+def test_van_het_scherm_gehaald_tijdens_het_ophalen(app, tmp_path: Path) -> None:
+    een, twee = plaatje(), plaatje(300, 300)
+    n1, n2 = naam_voor(een), naam_voor(twee)
+    a, ctrl, gehaald = laag(tmp_path, {n1: een, n2: twee})
+    a.set_actief(True, 1920, 1080)
+    a._haalt = n1                                                   # bezig met de eerste ...
+    a.configure([{"naam": n1}])
+    a.configure([{"naam": n2}])                                     # ... en intussen wil het paneel een andere
+    assert gehaald == []
+    a._op_uitkomst(n1, "geen verbinding met het paneel")
+    assert gehaald == [n2] and set(a.rects) == {n2} and a.status() == {"toestand": "toont", "fout": ""}

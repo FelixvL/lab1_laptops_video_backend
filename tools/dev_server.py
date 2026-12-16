@@ -27,7 +27,8 @@ Opdrachten geven (geen login nodig, alleen lokaal):
   curl -X POST "http://127.0.0.1:8765/api.php?action=afbeeldingen" --data-binary @logo.png
       (een afbeelding aanbieden; het antwoord geeft de naam, bijvoorbeeld 3f2a9c0d1b7e4a55.png)
   curl -X POST "http://127.0.0.1:8765/api.php?action=command" -d '{"cmd":"overlay","afbeelding":{"naam":"3f2a9c0d1b7e4a55.png","s":40,"x":50,"y":-50}}'
-      (afbeelding over de film: s = procent van het scherm, x en y = plek van -50 tot 50; naam leeg = weghalen)
+      (afbeelding over de film: s = procent van het scherm, x en y = plek van -50 tot 50; naam leeg = weghalen;
+      meer tegelijk: "afbeeldingen":[{"naam":…,"s":…,"x":…,"y":…}, …], de onderste eerst)
   curl        "http://127.0.0.1:8765/api.php?action=players"
   curl        "http://127.0.0.1:8765/api.php?action=status&player=lp"
 """
@@ -60,7 +61,8 @@ DEFAULT_COMMAND: dict = {"seq": 0, "video": None, "playlist": None, "spotlight":
                                      "eigen_tekst": "",
                                      "eigen_opmaak": {"s": 100, "x": 0, "y": 0, "lijn": "midden", "kleur": "#ffffff",
                                                       "letter": "dik", "regels": []},
-                                     "afbeelding": {"naam": "", "s": 40, "x": 0, "y": 0}}}
+                                     "afbeelding": {"naam": "", "s": 40, "x": 0, "y": 0}, "afbeeldingen": [],
+                                     "evenementen": {"aan": False, "s": 100, "x": -50, "y": 50}}}
 _lock = threading.Lock()
 _afbeeldingen: dict[str, bytes] = {}    # naam → inhoud (alleen in het geheugen; het echte paneel bewaart ze in data/)
 
@@ -255,6 +257,13 @@ class Handler(BaseHTTPRequestHandler):
                             ov.setdefault("ritme", {"tekst": 30, "schoon": 30})[sleutel] = max(3, min(3600, int(round(float(body[veld])))))
                     if isinstance(body.get("eigen_tekst"), str):        # eigen tekst in plaats van het programma
                         ov["eigen_tekst"] = eigen_tekst_van(body["eigen_tekst"])
+                        if ov["eigen_tekst"]:
+                            ov["evenementen"] = {**ov.get("evenementen", {}), "aan": False}
+                    if isinstance(body.get("evenementen"), dict):       # de evenementen van LAB-1 in plaats van het programma
+                        from cineplayer.config import evenementen_van
+                        ov["evenementen"] = evenementen_van({**ov.get("evenementen", {}), **body["evenementen"]})
+                        if ov["evenementen"]["aan"]:
+                            ov["eigen_tekst"] = ""
                     if isinstance(body.get("eigen_opmaak"), dict):      # opmaak van de eigen tekst: meegestuurde velden vervangen
                         from cineplayer.config import eigen_opmaak_van
                         ov["eigen_opmaak"] = eigen_opmaak_van({**ov.get("eigen_opmaak", {}), **body["eigen_opmaak"]})
@@ -264,7 +273,15 @@ class Handler(BaseHTTPRequestHandler):
                         if nieuw["naam"] and nieuw["naam"] not in _afbeeldingen:
                             self._send({"ok": False, "error": "Die afbeelding is er niet (eerst aanbieden met action=afbeeldingen)"}, 400)
                             return
-                        ov["afbeelding"] = nieuw
+                        ov["afbeelding"], ov["afbeeldingen"] = nieuw, [nieuw] if nieuw["naam"] else []
+                    if isinstance(body.get("afbeeldingen"), list):      # meer tegelijk: de hele lijst, de onderste eerst
+                        from cineplayer.config import afbeeldingen_van
+                        lijst = afbeeldingen_van({"afbeeldingen": body["afbeeldingen"]})
+                        if any(a["naam"] not in _afbeeldingen for a in lijst):
+                            self._send({"ok": False, "error": "Die afbeelding is er niet (eerst aanbieden met action=afbeeldingen)"}, 400)
+                            return
+                        ov["afbeeldingen"] = lijst
+                        ov["afbeelding"] = dict(lijst[0]) if lijst else {**ov.get("afbeelding", {}), "naam": ""}
                 elif c == "uitlijnen" and body.get("element") in ("geheel", "titel", "lijst"):
                     u = _command["overlay"]["uitlijning"][body["element"]]
                     if body.get("reset"):

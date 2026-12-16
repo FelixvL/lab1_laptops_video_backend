@@ -2,7 +2,7 @@
 
 Dit bestand reist mee met de repository, zodat een Claude op een andere computer na een clone
 meteen weet wat de bedoeling is, wat er besproken en besloten is, en wat er nog ligt.
-Houd het bij: zie "Dit bestand bijhouden" onderaan. Laatst bijgewerkt: 12 december 2026.
+Houd het bij: zie "Dit bestand bijhouden" onderaan. Laatst bijgewerkt: 13 december 2026.
 
 ## 1. Wat dit is
 
@@ -34,6 +34,11 @@ de lobby-website.
   `__LAB1/lobby-video` naast de PHP-map, zodat het relatieve pad `../lobby-video/` overal klopt.
   Lobby-video zit niet in git. Het tabblad leest en schrijft zijn `config.json` via `api.php`
   met de eigen `config.php` van lobby-video; het lobbyscherm haalt dat elke 2 seconden op.
+  **Sinds 13 december heeft lobby-video een tweede programmascherm: verdieping 3.** Let op de adressen, die
+  zijn andersom dan je verwacht (zo gevraagd, hoofdstuk 8): **het gewone adres `lobby-video/` is verdieping 3**
+  en **`lobby-video/?scherm=lobby` is de lobby**. Het is hetzelfde scherm als de lobby, met een eigen plek en grootte en een
+  eigen achtergrond, en het staat **helemaal los van de lobby** (hoofdstuk 8). Plek en grootte stel je in beide
+  panelen in, de eigen achtergrond alleen in het nieuwe.
 - **Derde tabblad: Lichtkranten** (4 december). Er zijn **6 lichtkranten** (balken; eerst dacht hij 8, op 4 december gecorrigeerd; het aantal is
   één getal: `LICHTKRANT_AANTAL` in `lib.php`), elk één rij van een
   vast aantal tekens (standaard 50, instelbaar 10..200, knoppen 37/48/50/52; 37 is wat er met de puntjesletter op volle grootte in het gifje past), met liniaal en teller,
@@ -64,6 +69,8 @@ de lobby-website.
   één letter alles). Zelf typen kan ook; dat maakt de koppeling met de films los. Alles wordt meteen
   opgeslagen in `data/lichtkranten.json`; een andere breedte, en het openen van het tabblad, maakt de
   gekoppelde films opnieuw passend.
+  **De kopieerregel en de kale regel zijn op 13 december weggehaald** (`lichtkrant.php` en
+  `lichtkrant_raw.php`, zie hoofdstuk 8); wat hieronder over die twee staat is geschiedenis.
   **`lichtkrant.php`** (4 december, knop "Kopieerregel ↗" in het tabblad): alle 6 lichtkranten als
   **één lange regel** (6 × `tekens`, dus 300 tekens, geen regeleinde) met een knop **Kopiëren**, om in
   Kladblok te plakken. De eis van de eigenaar: de spaties moeten precies meekomen. Daarom kopieert de
@@ -207,7 +214,10 @@ de lobby-website.
   per seconde bijhoudt, of hij dit mooi vindt (snelheid, grootte, hoe vaak), en of de letter zo goed is.
 - **Er zijn sinds 12 december twee panelen naast elkaar.** Het oude, `index.php` (donker, de tabbladen
   hierboven; dat kan alles), en het nieuwe, **`beheer_gui.php`** (licht, grote knoppen, de weergaven Simpel en
-  Uitgebreid), dat in aanbouw is en nu alleen de laptops bedient. Zelfde login, dezelfde `api.php`, dezelfde
+  Uitgebreid), dat in aanbouw is: de laptops, de lichtkranten en het programmascherm werken daar (13
+  december); wat nog komt is uitgelicht maken en de echte opdrachten voor Simpel. Alleen in het nieuwe zitten
+  **Automatisch** voor de lichtkranten (de films van vanavond komen er vanzelf op) en de eigen achtergrond
+  van **verdieping 3** (hoofdstuk 8). Zelfde login, dezelfde `api.php`, dezelfde
   opdrachten naar de laptops. Het oude blijft staan tot het nieuwe alles kan; de eigenaar: "de huidige index.php
   niet aanraken". Stand en besluiten: hoofdstuk 10, punt 12, en `todo.md` in de PHP-map.
 - **De PHP-bron van het paneel zit niet in deze repository.** Die staat op de pc van de eigenaar
@@ -246,7 +256,9 @@ de lobby-website.
   opdrachten voor de simpele weergave) hoeft geen scherm om het in het paneel samen te stellen. Zijn woorden
   (12 december): "je denkt wel wat te moeilijk", "het hoeft niet 1 groot edit samenstel programma te worden. dat
   zullen wij veel vaker aanmaken in claude, hier dus zelf met broncode". Bouw of teken zo'n maakscherm alleen
-  als hij erom vraagt.
+  als hij erom vraagt. Hetzelfde geldt voor vragen: leg hem geen menu met bedachte mogelijkheden voor. Op
+  13 december vroeg Claude in drie vragen met elf keuzes welke opdrachten er in Simpel moesten komen; zijn
+  antwoord op alle drie: "bijna niks doen". Stel één gewone vraag, of doe het kleinste dat klopt.
 - Geheimen: het paneelwachtwoord en de API-sleutel staan in `php/config.php` (zijn pc) en in
   `settings.json` (per laptop, niet in git). Zet ze nooit in een bestand dat wel in git komt.
 
@@ -299,6 +311,13 @@ de lobby-website.
   de laptop hem kleiner en zegt het paneel op hoeveel procent. Naast de opmaak staat een miniatuur van
   wat de laptop toont. Elke klik gaat direct naar de laptop; ben je nog aan het typen, dan gaat de
   opmaak mee met Tonen.
+- **Evenementen** (16 december, alleen in het nieuwe paneel): Uitgebreid, Laptops, Tekst, "Wat staat er?", naast
+  Filmprogramma en Eigen tekst. De laptop toont de evenementen van LAB-1 van vandaag tot en met twee weken verder,
+  **één tegelijk en rustig**: links de poster, rechts wanneer (goud), de titel en een of twee zinnen van de website,
+  linksonder in beeld. Bij Altijd blijft elk evenement 20 seconden staan, faadt weg, 2 seconden alleen de film, dan
+  het volgende. Bij Af en toe staat er elke keer dat de tekst verschijnt een ander evenement. Het paneel laat de lijst
+  zien met het evenement van nu gemarkeerd; plek en grootte stel je in onder Plek en grootte. De laptop haalt alles
+  zelf op bij lab-1.nl en toont bij een storing wat hij bewaard had; zijn er geen evenementen, dan blijft de film schoon.
 - **Afbeelding over de video** (8 december): op het paneel, in de kaart "Afbeelding over de video" (boven
   Uitlijnen), upload je een afbeelding: PNG, JPG, GIF of WebP, hooguit 8 MB. Hij staat dan meteen over de film
   op de gekozen laptop. **Een PNG met doorzichtige delen blijft doorzichtig**: daar zie je de film doorheen. De
@@ -309,6 +328,11 @@ de lobby-website.
   te **kiezen** (Tonen); met het kruisje haal je hem uit de lijst, wat geweigerd wordt zolang hij nog op een
   laptop aan staat. Hij staat ook over YouTube, niet tijdens een spotlight, en komt terug na een herstart van
   de speler. Een bewegende GIF staat stil.
+  **Meer afbeeldingen tegelijk** (13 december, alleen in het nieuwe paneel): hooguit 8 per laptop, elk met een
+  eigen plek en grootte. Je kunt er meer in één keer uploaden; een tik op een tegel zet hem op het scherm, nog
+  een tik haalt hem eraf. Bij Plek en grootte staat elke afbeelding met zijn eigen naam en zijn eigen vak in de
+  miniatuur. Wat er het laatst bij kwam ligt bovenop; de tekst ligt altijd boven alle afbeeldingen. Een laptop
+  die nog niet is bijgewerkt (`git pull`) toont alleen de eerste, en het paneel zegt dat.
 - **YouTube als achtergrond** (8 december): op het paneel, in de kaart "YouTube als achtergrond" (boven de
   speellijsten), plak je een YouTube-link en klik je Afspelen. De laptop speelt die video dan in plaats van de
   films, **in een lus**, tot je Stoppen klikt of een film of speellijst kiest. De tekst over de video werkt er
@@ -429,6 +453,15 @@ Opdracht (zie `KioskWindow.apply_command`):
   ervoor laat het veld weg en toont de tekst wit in het midden (het paneel zegt dat dan). Een paneel
   van ervoor stuurt het veld niet: dan geldt de standaard hierboven.
 
+- `evenementen` (in `overlay`, 16 december): `{aan, s, x, y}`: de evenementen van LAB-1 in plaats van het programma.
+  `s` = grootte in procent van de standaard (40..200), `x`, `y` = de plek binnen de vrije ruimte zoals bij
+  `eigen_opmaak` (standaard -50/50: linksonder). Het paneel stuurt `evenementen` bij `cmd: overlay`; alleen de
+  meegestuurde velden veranderen; iets ongeldigs wordt geweigerd. **Er staat één ding**: `aan: true` maakt `eigen_tekst`
+  leeg, een eigen tekst zet `evenementen.aan` uit (de server doet dat, dus ook voor `index.php`). De stand (uit, aan, af
+  en toe) geldt ook hier. De speler meldt `evenementen` terug (ontbreekt het: een oude speler, het paneel zegt dat) en
+  zolang ze aan staan `evenementen_staat`: `{toestand, fout, nu, lijst: [{titel, wanneer}]}` (toestand laden, ok, leeg
+  of fout); het vak in de miniatuur heet `rects.evenement`.
+
 - `afbeelding` (in `overlay`): een afbeelding over de film, los van `aan` en `af_en_toe`. `naam` = het bestand
   op het paneel, of leeg voor geen afbeelding. Een naam is altijd de eerste 16 tekens van het controlegetal
   (SHA-256) van de inhoud plus de soort: `^[0-9a-f]{16}\.(png|jpg|gif|webp)$`. **De laptop krijgt nooit een
@@ -441,6 +474,19 @@ Opdracht (zie `KioskWindow.apply_command`):
   Een naam die geen naam is, een afbeelding die niet op het paneel staat of iets dat geen getal is wordt
   geweigerd; een getal buiten de grenzen wordt de grens. Een speler van ervoor kent het veld niet en toont
   niets (het paneel zegt dat dan); een paneel van ervoor stuurt het veld niet: dan is er geen afbeelding.
+
+- `afbeeldingen` (in `overlay`, 13 december): alle afbeeldingen die tegelijk over de film staan, een lijst van
+  `{naam, s, x, y}` (zelfde regels als `afbeelding`), **de onderste eerst**, elke naam één keer, hooguit 8
+  (`AFBEELDING_TEGELIJK` in `lib.php`, `AFBEELDINGEN_MAX` in `config.py`). **`afbeelding` is altijd de eerste van
+  die lijst**, voor een speler en een paneel die er maar één kennen. Staat `afbeeldingen` in de opdracht, dan wint
+  dat; ontbreekt het (een paneel van ervoor), dan is `afbeelding` de hele lijst. Het nieuwe paneel stuurt bij
+  `cmd: overlay` de hele lijst (`afbeeldingen`) en `afbeelding` ernaast voor een oude `api.php`; een negende, een
+  afbeelding zonder naam of een die niet op het paneel staat wordt geweigerd. Stuurt een paneel alleen
+  `afbeelding` (`index.php`), dan gaat dat over de eerste van de lijst: naam leeg haalt die eraf, de rest blijft
+  (`afbeeldingen_met_eerste()` in `lib.php`; `read_command()` doet hetzelfde als een oude `api.php` alleen
+  `afbeelding` schreef). De speler meldt in `status.overlay` ook `afbeeldingen` (zo ziet het paneel dat deze speler
+  er meer kent), `afbeeldingen_staat` (per naam `{toestand, fout}`) en in `rects` per afbeelding het vak onder de
+  naam van het bestand; `afbeelding`, `afbeelding_staat` en `rects.afbeelding` blijven, voor de eerste.
 
 - `spotlight`: de naam van een map in `spotlight/` op de laptop, of null. Staat er een naam, dan
   speelt de laptop die spotlight en niet `video` of `playlist`; bestaat hij op die laptop niet, dan
@@ -490,6 +536,22 @@ van lobby-video (`config`, `modi`, `effecten`, `geschiedenis`, `schermen`, `stap
 `POST api.php?action=lobby_uitlijnen` met `{csrf, scherm, element, dx, dy, ds}` schrijven
 `../lobby-video/config.json`, met dezelfde regels als het oude beheer. Waar lobby-video staat:
 `LOBBY_DIR` en `LOBBY_URL` in `lib.php` (in `config.php` aan te passen).
+**Verdieping 3 en een achtergrond per scherm** (13 december, voor `beheer_gui.php`). `GET api.php?action=lobby`
+geeft er ook bij: `uitlijning[scherm][element] = {x, y, s, eigen}` (zoals het scherm het nu toont; `eigen` is
+false als het scherm dat onderdeel niet zelf heeft en de standaard geldt),
+`achtergrond[scherm] = {achtergrond, video, kleur, eigen}` voor de lobby en voor elk scherm met een eigen
+achtergrond, en `kan.scherm` (true: lobby-video kent schermen met een eigen achtergrond; een `api.php` van
+ervoor geeft `kan` helemaal niet). `POST action=lobby` met `scherm: 'verdieping3'` zet `video` of `kleur`
+alleen voor dat scherm (bewaard als `achtergronden.verdieping3` in `lobby-video/config.json`). Zonder
+`scherm` (of met `lobby`) is het de achtergrond van de lobby en de iPads, zoals altijd; een scherm zonder
+`eigen_achtergrond` in `$SCHERMEN` wordt geweigerd. Het antwoord van `lobby_uitlijnen` heeft in `element` ook
+`eigen`. In lobby-video zelf: `$SCHERMEN['verdieping3']` in `config.php` (`url` `index.php`, `begint_als`
+`lobby`, `eigen_achtergrond` true; de `url` van de lobby is `index.php?scherm=lobby`), `achtergrondVan($config,
+$scherm)` geeft de achtergrond van een scherm, en `maakSchermenLos()` vult bij elk `laadConfig()` aan wat
+verdieping 3 nog niet zelf heeft met wat de lobby op dat moment heeft. Omdat dat bij het lezen gebeurt, dus voor
+de wijziging, en alles via `laadConfig()` en `bewaarConfig()` gaat, ligt verdieping 3 vast bij de eerste keer dat
+iemand iets opslaat, met elk paneel en elke `api.php`. Verder: `index.php` is verdieping 3 tenzij het adres `?scherm=lobby` heeft (of `config.php` verdieping 3 nog
+niet kent: dan is alles de lobby). Een iPad blijft `ipad.php?zaal=N`.
 
 **Tabblad Lichtkranten** (sessie plus CSRF): `GET api.php?action=lichtkrant` geeft
 `{tekens, rijen[6], films[6], regels[6], animatie, letter, maat, bijgewerkt}`; `maat` is de lettergrootte in het
@@ -508,6 +570,8 @@ paneel daar de ruimte tussen de films al in. `regels[i]` is wat er echt op de li
 rechts). `POST api.php?action=lichtkrant` met `{csrf, tekens?, rijen?, films?, animatie?, letter?, maat?}` (een `letter` die het paneel niet kent wordt geweigerd; `maat` moet het getal 7 tot en met 11 zijn, iets anders wordt geweigerd; alleen de
 meegestuurde velden veranderen; `animatie` moet het getal 0, 1 of 2 zijn, iets anders wordt geweigerd) bewaart
 `data/lichtkranten.json` (meer dan twee films op één lichtkrant wordt geweigerd).
+(De twee pagina's hieronder, `lichtkrant.php` en `lichtkrant_raw.php`, zijn op 13 december weggehaald; ze
+staan er nog bij voor wie een oude hosting nakijkt.)
 `GET lichtkrant.php` (sessie) is een pagina met alle `regels` achter elkaar als één regel en een kopieerknop.
 `GET lichtkrant_raw.php` (**zonder inloggen**, voor een ander programma) geeft alleen die regel:
 `Content-Type: text/plain; charset=utf-8`, alle `regels` achter elkaar, geen regeleinde, niets eromheen,
@@ -536,6 +600,26 @@ niet als bytes (é en € zijn één); een rij langer dan `tekens` wordt geweige
 worden spaties. `GET api.php?action=programma` geeft het filmprogramma `{dagen: [{dag, films}]}`
 (cache `data/programma-cache.json`, een minuut; bij een storing de versie van vandaag).
 
+**Lichtkranten, Automatisch** (13 december, voor `beheer_gui.php`): `GET api.php?action=lichtkrant` geeft er ook
+bij `kan_auto` (true: deze `api.php` en `lib.php` kennen Automatisch; een versie van ervoor laat het weg),
+`auto` (aan of uit; een `lichtkranten.json` zonder dat veld: uit), `vanaf` (`'19:00'`: de films van vanavond
+vanaf dit tijdstip, `uu:mm` van 06:00 tot 23:59), `zelf[6]` (true: deze lichtkrant is van de mens, Automatisch
+blijft eraf), `auto_dag` (jjjj-mm-dd: voor welke dag de films gekozen zijn), `auto_kort` (de lichtkranten,
+geteld vanaf 0, waar een titel vanzelf is ingekort met …) en `auto_fout` (tekst als het programma niet op te
+halen was; dan blijft staan wat er stond). `POST` neemt `auto` (true of false), `vanaf` en `zelf` (6 keer true
+of false) aan; iets anders wordt geweigerd. Staat `auto` aan, dan bepaalt de server zelf `rijen` en `films` van
+elke lichtkrant die niet `zelf` is (wat daarvoor wordt meegestuurd telt niet): `lichtkrant_ververs()` in
+`lib.php` zet daar de films van de avond op, van boven naar beneden, één film per lichtkrant, in de opmaak
+"19:00     Titel" (5 spaties, past het niet 4, dan 3, dan de titel inkorten met …; passen = de 264 lampjes in
+het gekozen lettertype op de gekozen grootte, dezelfde som als het gifje). De avond: wat vandaag om `vanaf` of
+later begint, en wat morgen voor 06:00 begint; tussen middernacht en 06:00 blijft de avond ervoor staan; een
+film die al op een `zelf`-lichtkrant staat wordt overgeslagen. Dat gebeurt voor elk antwoord van
+`action=lichtkrant` en voor elk gifje (`lichtkrant_gif.php`, dat dan ook de kopregel `X-Lichtkrant-Auto: aan`
+of `uit` stuurt; een gifje of een `lib.php` van ervoor stuurt die regel niet). Stuurt een paneel geen `zelf`
+mee (het oude `index.php`): bij het aanzetten blijft een lichtkrant met getypte tekst van de mens, en daarna
+wordt een lichtkrant waar dat paneel een tekst typt of leegmaakt `zelf`. `tekens` (de lengte van de
+kopieerregel) gaat vanzelf omhoog als een regel langer is; het nieuwe paneel stuurt het zo ook mee.
+
 ## 5. Bestanden
 
 ```
@@ -546,6 +630,7 @@ cineplayer/
   remote.py              post_status + Poller (QThread) naar api.php
   controller.py          libmpv: play, play_list, step, seek, hervatten, set_overlay, tempo en geluidssterkte
   programma.py           feed lab-1.nl/list2 lezen; lijst, titel en highlight zoals index.php van de site
+  evenementen.py         evenementen zonder Qt: list3, de voorpagina en de pagina's van lab-1.nl lezen, bewaren, kiezen wat er komt
   overlay.py             tekstlaag tekenen als QImage: Bebas Neue, maten uit de CSS van de site
   tekstlaag.py           tekstlaag bijhouden: feed per minuut, hertekenen, miniatuur, in mpv zetten, faden
   ritme.py               ritme van de stand 'af en toe': fase en dekking op tijdstip t (geen Qt)
@@ -557,7 +642,7 @@ cineplayer/
   youtube.py             YouTube zonder Qt: nummer uit een link, yt-dlp ophalen (met controlegetal), de video opzoeken
   youtube_speler.py      YouTube afspelen: opzoeken in een eigen draad, starten, de lus bewaken, terugvallen op de films
   afbeelding.py          afbeelding over de film zonder Qt: de naam controleren, ophalen bij het paneel, de plek uitrekenen
-  afbeelding_laag.py     afbeelding over de film: ophalen in een eigen draad, inlezen, op maat in mpv zetten (onder de tekst)
+  afbeelding_laag.py     afbeeldingen over de film: ophalen in een eigen draad, inlezen, samen als één laag in mpv (onder de tekst)
   main_window.py         KioskWindow: alles aan elkaar; opdrachten toepassen; status
   settings_window.py     het kleine instellingenvenster na het kruisje
 fonts/                   Bebas Neue en Unibody 8 Pro (van de lobby-website)
@@ -582,7 +667,7 @@ daarbij `"soort": "evenement"`, `data` (`datum`, `tijd`, `tot`: het staat niet i
 Niet in git, per laptop: `settings.json` (kopieer `settings.example.json`), `state.json`,
 `player.log`, `programma-cache.json`, `playlists/`, de inhoud van `videos/`, `libmpv-2.dll`, de
 voorbeeldopnamen `spotlight/voorbeeld-*`, en de map `hulp/` (daar zet de speler zelf `yt-dlp.exe` neer,
-voor YouTube), en de map `afbeeldingen/` (de afbeeldingen die de speler bij het paneel ophaalt; de nieuwste 20
+voor YouTube), `evenementen-cache.json` en de map `evenementen/` (evenementen van lab-1.nl met hun posters), en de map `afbeeldingen/` (de afbeeldingen die de speler bij het paneel ophaalt; de nieuwste 20
 blijven staan).
 
 ## 6. Een laptop inrichten
@@ -720,8 +805,14 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
   uit de lijst halen wordt geweigerd zolang hij ergens aan staat; (6) tijdens een spotlight is hij niet te
   zien (de spotlight tekent zijn eigen beeld); (7) een bewegende GIF staat stil: alleen het eerste beeld;
   (8) wisselen van afbeelding houdt de plek en de grootte van de vorige. Niet gebouwd en niet gevraagd:
-  meerdere afbeeldingen tegelijk, de afbeelding laten meefaden met 'af en toe', doorzichtiger maken, en een
-  knop voor alle laptops tegelijk.
+  de afbeelding laten meefaden met 'af en toe', doorzichtiger maken, en een knop voor alle laptops tegelijk.
+- **Meer afbeeldingen tegelijk** (13 december). De eigenaar: "ik wil wel meerdere afbeeldingen kunnen
+  toevoegen." Claude vatte dat op als: meer tegelijk over de video op een laptop (en ook meer in één keer
+  uploaden); niet nagevraagd. Keuzes van Claude, nog niet door hem beoordeeld: hooguit 8 tegelijk; een tik op een
+  tegel is erbij of eraf (eerder verving een tik de vorige); de eerste komt in het midden (of waar de vorige
+  stond) op 40 %, elke volgende op 25 % in een hoek of aan een rand die nog vrij is, zodat je ze allemaal ziet;
+  de laatste ligt bovenop (volgorde veranderen: eraf en er weer op); alleen in het nieuwe paneel, het oude
+  (`index.php`, niet aanraken) laat de eerste zien en bedient alleen die.
 - **YouTube als achtergrond, op de laptops** (8 december). De eigenaar: "ik wil ook een youtube link kunnen
   afspelen als achtergrond ... ik moet m wel kunnen kiezen. hij moet blijven loopen", met als voorbeeld een
   haardvuur van drie uur (`bFivPcgQARo`). Op de vraag waar: **"Op de laptops"** (niet het lobbyscherm). Op de
@@ -775,6 +866,76 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
   hebben; de kale regel was voor een ander programma), en of de ruimte tussen tijd en titel (nu 5 spaties) ook
   in lampjes moet. Goed om te weten: het gifje gebruikt het getal nu al niet (het leest `regels`, haalt de
   spaties eraf en zet de tekst in lampjes in het midden).
+- **Lichtkranten automatisch** (13 december; de vraag van 12 december staat in hoofdstuk 10, punt 12). Voor de
+  bouw stelde Claude vier vragen; zijn antwoorden: (1) vanaf welk tijdstip tellen de films mee:
+  **"Instelbaar in het paneel"** (Claude raadde een vast 19:00 in de broncode aan; hij wil het zelf kunnen
+  kiezen); (2) overdag: **de films van vanavond staan er de hele dag**, om 06:00 komen de films van de nieuwe
+  dag; (3) een film die begonnen is: **"Blijft de hele avond staan"** (Claude raadde aan hem eraf te laten
+  vallen en de rest op te schuiven, zoals het lobbyscherm; dat wil hij niet); (4) past een titel niet:
+  **vanzelf inkorten met …**, en het paneel laat zien welke lichtkranten ingekort zijn. Dat laatste is een
+  bewuste uitzondering op "nooit stil inkorten": er is 's nachts niemand om het goed te keuren. Bij alles wat
+  een mens zelf doet (film toekennen, aanvullen, lettertype, grootte) blijft het venster "Zo goedkeuren". Stel
+  meeschuiven met de klok of een vast tijdstip niet opnieuw voor. Keuzes van Claude, nog niet door hem
+  beoordeeld: Automatisch vult de vrije lichtkranten van boven naar beneden (in het ontwerp kreeg lichtkrant 1
+  altijd de eerste film; dan verdween die als je lichtkrant 1 zelf gebruikte); een film die je zelf op een
+  lichtkrant houdt komt er niet nog eens naast; aanzetten vraagt niets en laat getypte tekst van jou; films
+  na middernacht (tot 06:00) horen bij de avond ervoor; bij meer dan zes films de eerste zes; het tijdstip
+  gaat per half uur. Het gebeurt **op de server** (`lichtkrant_ververs()` in `lib.php`), omdat het paneel
+  's nachts niet open staat. In het nieuwe paneel bestaat 'Tekens per rij' niet meer; het oude paneel en de
+  kopieerregel hebben het nog (hoofdstuk 4: het getal gaat vanzelf omhoog).
+- **De kopieerregel en de kale regel zijn weg** (13 december). Op de vraag of `lichtkrant.php` en
+  `lichtkrant_raw.php` weg mochten antwoordde de eigenaar "ja" (de lichtkranten krijgen hun beeld via het
+  gifje). Beide bestanden zijn uit de PHP-map gehaald; ze staan nog in de geschiedenis van git. **Op de
+  hosting haalt hij ze zelf weg**: tot dan is de kale regel daar nog zonder inloggen te lezen. Controle:
+  `curl -s -o /dev/null -w '%{http_code}' https://0111.nl/lab-1/laptops/lichtkrant_raw.php` moet 404 geven.
+  De knop "Kopieerregel ↗" in het oude paneel (`index.php`, niet aanraken) wijst sindsdien naar een pagina
+  die er niet meer is; dat is hem gezegd. Het getal `tekens` is gebleven in `api.php` en `lib.php`, omdat het
+  oude paneel het nog gebruikt. Bouw de twee pagina's niet opnieuw zonder dat hij erom vraagt. Nog open: of
+  de ruimte tussen tijd en titel (5 spaties) in lampjes moet.
+- **Verdieping 3 is gebouwd, in lobby-video zelf** (13 december; zijn vraag en zijn keuzes van 12 december
+  staan in hoofdstuk 10, punt 12: een eigen plek en grootte, "Ook achtergrond", "Ja, tegel erbij"). Keuzes van
+  Claude, nog niet door hem beoordeeld: (1) het adres was eerst `verdieping3.php`; **de eigenaar draaide de
+  adressen dezelfde dag om**: "dus de link https://0111.nl/lab-1/lobby-video/ moet naar de instelling van
+  scherm 3, doe maar https://0111.nl/lab-1/lobby-video/?scherm=lobby naar degene van de lobby / kun je dit
+  (beetje contra-intuitieve) even instellen, scherm 3 is namelijk nu al live." Het gewone adres is dus
+  verdieping 3 (dat scherm draaide daar al) en het scherm in de lobby moet `?scherm=lobby` openen. Draai dat
+  niet "logisch" terug. `verdieping3.php` is weer weg (het heeft nooit op de hosting gestaan). De instellingen
+  die op dat moment live onder `lobby` stonden, waren door hem afgesteld voor het scherm op verdieping 3;
+  (2) het scherm is **liggend** (door hem bevestigd op 13 december: "liggend"), met de maat van
+  de lobby, 1920 bij 1080 (die maat is aangenomen);
+  (3) **verdieping 3 staat los van de lobby**. Claude had het eerst zo gebouwd dat verdieping 3 de lobby volgde
+  tot je daar iets veranderde (met knoppen "Weer zoals de lobby" en "Zoals de lobby"). Omdat verdieping 3 al
+  live was, zou het verzetten van de lobby dat scherm meenemen; op de vraag of het moest blijven staan zei de
+  eigenaar: **"Ja, maak hem los"**. Het volgen en die knoppen zijn weg; stel ze niet opnieuw voor. Verdieping 3
+  begint met wat de lobby had toen er voor het eerst iets werd opgeslagen (dat waren de instellingen die hij
+  voor verdieping 3 had gemaakt) en houdt dat; (4) de achtergrond is daar gewoon Video of Effen kleur; (5) welke
+  films opvallen, het effect en de afgelopen films blijven voor alle schermen samen; (6) **geen "Terug naar
+  standaard"** voor de lobby en de iPads: de standaard is daar de kale opmaak van voor zijn afstellen, één tik
+  zou dat wissen (het oude paneel had die knop ook niet). Stel die knop niet voor zonder een manier om terug
+  te kunnen. De lobby en de iPads merken niets: hun pagina is gelijk gebleven op een paar regels script na.
+- **Evenementen op de laptops** (16 december). De eigenaar: "die lijst 3 toont alle evenementen, ik wil een rustige
+  weergave waarin hij de evenementen van de aankomende twee weken weergeeft. zoek ook op lab1.nl de bijbehorende pagina
+  erbij en neem wat informatie van de website mee. hij moet rustig spelen en afwisselen niet te druk. hij komt dus als
+  optie onder Wat staat er, bij uitgebreid en onder Tekst bij de laptops." Keuzes van Claude, nog niet door hem
+  beoordeeld: één evenement tegelijk op een vaste plek linksonder (niets verspringt); 20 seconden per evenement; met
+  poster, datum in woorden ("Morgen en donderdag 24 december, 19:00"), de aanvangstijd en hooguit twee zinnen; wat er
+  elke dag is (Together in the Heart of Eindhoven) staat achteraan; een evenement dat vandaag al is afgelopen valt weg;
+  alleen op de laptops (niet op het lobbyscherm en niet in Simpel); geen donkere laag, wel extra schaduw.
+- **Knop naar het nieuwe paneel in `index.php`** (16 december, zijn vraag: "op deze index wil ik een link naar de
+  nieuwe layout. knopje helemaal bovenaan"). Een gouden knop "Naar het nieuwe paneel →", het eerste op de pagina, ook op
+  het inlogscherm. Hij opent de weergave Uitgebreid (`beheer_gui.php#uitgebreid`; "hij moet naar de modus uitgebreid
+  springen"). Dit is de enige wijziging aan `index.php` sinds "de huidige index.php niet aanraken"; dat besluit
+  geldt verder nog: alleen aanpassen als hij erom vraagt.
+- **`list3` en `list4`: nog niets mee doen** (16 december). De eigenaar kreeg twee nieuwe lijsten van de website en
+  vroeg wat het was; na de uitleg: "we gaan nog niks vervangen". Alles blijft dus op `lab-1.nl/list2` (speler,
+  `lib.php`, lobby-video). Wat het zijn (nagekeken op 16 december): **`list4`** = `list2` plus de evenementen van die
+  dag, met tijd maar zonder zaal ("19:45 Dutch Conversation Club Eindhoven"), en regels zonder tijd die er bijna elke
+  dag staan ("TOGETHER IN THE HEART OF EINDHOVEN", "The World of Ingmar Bergman"). **`list3`** = alleen evenementen,
+  met per evenement alle data (tot eind 2027), zonder tijden en zalen. Alleen het adres omzetten naar `list4` kan
+  niet: `lees_feed` en `lees_programma_feed` zien elke regel zonder zaal als een nieuwe dag, en dan vallen de films na
+  het eerste evenement van vandaag weg. In `list4` ontbrak ook de tijd van een film om 00:00 (The Devils, 20
+  december; `list2` en de website hebben hem wel). Voorstel van Claude, niet goedgekeurd: films uit `list2` houden en
+  alleen evenementen met een tijd uit `list4` erbij halen.
 
 ## 9. Valkuilen in de techniek
 
@@ -984,6 +1145,28 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
   instellingen zonder `afbeelding`. De miniatuur wordt wel opnieuw gemaakt (`afbeelding_veranderd`): grijs,
   daarop de afbeelding, daarop de tekstlaag. Staat de tekst uit, dan is `klaar` onwaar maar gaat de miniatuur
   toch mee zolang er een afbeelding in beeld is; het paneel kijkt daarvoor naar `rects.afbeelding`.
+- **Meer afbeeldingen, één laag in mpv**: `Afbeeldinglaag` voegt ze samen tot één beeld (het kleinste vak waar ze
+  in passen, de ruimte ertussen doorzichtig) en geeft dat aan `set_afbeelding`. Zo is er aan mpv, aan de nummers
+  van de lagen en aan de volgorde met de tekst niets veranderd. Eén afbeelding gaat er nog precies zo in als eerst.
+  Ophalen gaat één voor één; een die mislukt wacht op de wekker en houdt de rest niet tegen.
+- **Evenementen komen uit drie bronnen van lab-1.nl** (`evenementen.py`). `list3` heeft alle data maar **laat vandaag
+  weg** en heeft geen tijden; de voorpagina koppelt elke naam aan zijn pagina en poster (`div.slideitem`, `data-index` =
+  de eerstvolgende datum, vandaag wél); de pagina heeft de tijden in `<label>Aanvang show:</label>`. Namen worden
+  vergeleken via `sleutel()` (’ of ', – of -). De samenvatting van de site klopt niet altijd (bij Boardgames on Thursdays
+  staat "kom op zondag"): daarom komt de tekst uit de pagina zelf, en valt een zin over een andere dag weg. Verandert de
+  site van opmaak, dan blijven naam en data over en valt de rest weg; proef het met de echte pagina's, niet alleen met de
+  tests. Het wisselen gebeurt altijd als er niets in beeld is (begin van een cyclus van `ritme.py`).
+- **"De lobby reageert niet, en verdieping 3 verandert de lobby mee"** (gemeld op 16 december): dat scherm opent dan het
+  gewone adres, en dat is verdieping 3. Kijk eerst in `lobby-video/config.json` (zonder inloggen te lezen) of `lobby` en
+  `verdieping3` eigen getallen hebben, en open beide adressen; toen klopte dat allemaal en was het alleen het adres op de
+  computer in de lobby.
+- **De spelertests draaien op de ontwikkel-Mac** (13 december): PyQt6 zit in `~/miniconda3/bin/python`, pytest
+  alleen in `python3.11`. Zonder iets te installeren: maak een map met koppelingen naar `pytest`, `_pytest`,
+  `pluggy`, `iniconfig`, `packaging` en `py.py` van python3.11 en start met
+  `QT_QPA_PLATFORM=offscreen PYTHONPATH=<die map> ~/miniconda3/bin/python -m pytest tests -q`.
+  `test_opmaak_van_de_eigen_tekst` mislukt daar altijd (de letter is op die Mac breder: 94 in plaats van 100), ook
+  zonder wijzigingen. Voor een proef met het paneel: een los script dat de echte `Tekstlaag` en `Afbeeldinglaag`
+  met een nep-mpv laat pollen; `git archive HEAD` geeft de spelercode van ervoor, als oude laptop ernaast.
 - **De naam van een afbeelding is zijn controlegetal**: dezelfde naam is altijd dezelfde inhoud. Daarom mag
   de laptop bewaren wat hij heeft, mag de browser de plaatjes voor altijd bewaren (`immutable`), en kan de
   server op een bestaande naam nooit een ander bestand neerzetten zonder dat de laptop het merkt.
@@ -999,6 +1182,56 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
   meer dan 8000 pixels breed of hoog. Wat groter is dan 3840 pixels verkleint de laptop bij het inlezen.
 - **Afbeeldingen van buiten**: de bestandsnaam van een upload is tekst van buiten (in `index.php` met
   `JSON_HEX_TAG` de pagina in en altijd door `esc()`), en SVG wordt niet aangenomen (daar kan script in zitten).
+- **Het nieuwe paneel, lichtkranten: het vak waarin je typt mag niet vervangen worden.** De pagina tekent een
+  stuk opnieuw zodra de HTML ervan anders is (`zet`). Alles wat verandert terwijl je typt (de tekst zelf, de
+  lampjes, auto of zelf, de meldingen) staat daarom niet in de HTML van de regels: `vulLicht` vult het na het
+  tekenen in. Het onderdeel Tekst is een vast geraamte met losse vakken (`lkboven`, `lkrijen`, `lkfilms`, …)
+  die elk apart vervangen worden; het zoekvak staat in het geraamte. Zet je er iets bij dat met het typen
+  meeverandert, doe het dan ook zo, anders verdwijnt een half getypt accent (dode toets).
+- **Lichtkranten, wat je net veranderde gaat voor.** Het paneel haalt de stand elke 10 seconden op, en
+  Automatisch kan hem veranderen. Een antwoord wordt overgeslagen zolang er iets op versturen wacht, er een
+  opdracht onderweg is, het venster open staat, of er sinds het vragen iets veranderd is (`lkVuil`,
+  `lkOnderweg`, `lkDruk`, `lkSerie`). Alles gaat één voor één naar het paneel (`lkPost`); het antwoord is de
+  nieuwe stand, ook wat Automatisch ervan maakte.
+- **Automatisch moet precies zo breed rekenen als het gifje.** `lichtkrant_breedtes` en `lichtkrant_breedte`
+  in `lib.php` doen dezelfde keuze en dezelfde som als `lk_letter` en `lk_schrijf` in `lichtkrant_gif.php`.
+  Verander je een van de twee, vergelijk ze dan opnieuw (elk lettertype, grootte 7 tot 11, lastige teksten:
+  op 13 december 880 keer gelijk). Het gifje zelf is door Automatisch niet veranderd: met Automatisch uit is
+  het byte voor byte gelijk aan voorheen.
+- **Automatisch testen met een nagemaakt programma**: `lichtkrant_ververs($nu)` neemt een tijdstip aan, en
+  het programma komt uit `data/programma-cache.json` als dat hooguit tien minuten oud is. Haal zo'n nagemaakt
+  bestand na de proef weer weg, anders staan de verzonnen films tien minuten op de lichtkranten van het
+  proefpaneel. Doe dit nooit in de `data/` van de PHP-map zelf.
+- **Het proefpaneel opzetten** (de tijdelijke map wordt gewist als de app opnieuw start, dat gebeurde op 13
+  december midden in het werk): kopieer de `.php`-bestanden behalve `config.php`, en maak een eigen
+  `config.php` met verzonnen waarden voor `DATA_DIR`, `PANEL_PASSWORD`, `API_KEY`, `SESSION_NAME` en
+  `OFFLINE_AFTER_SECONDS`. Werk dat niet af is staat alleen veilig in de PHP-map of in de repository.
+- **lobby-video aanpassen** (niet in git, en het lobbyscherm en de iPads draaien erop). Werk in een kopie
+  naast een proefpaneel (`…/paneel/lobby-video` naast `…/paneel/laptops`, met de proefserver één map hoger
+  gestart: het paneel verwacht lobby-video op `../lobby-video/`), en schrijf de wijziging als een script met
+  vaste ankers dat je daarna op de echte map loslaat: zo is wat je getest hebt precies wat er komt.
+  Vergelijk met `diff` wat de lobby en de iPads voor en na teruggeven (`index.php?tijd=20:00`,
+  `ipad.php?zaal=1&tijd=20:00`). Zet een kopie van voor de wijziging **naast** de map, nooit erin: een
+  `config.php.bak` in een webmap is voor iedereen te lezen als hij meegaat naar de hosting, en in
+  `lobby-video/config.php` staat een wachtwoord. Vervang dat wachtwoord in elke proefkopie.
+- **lobby-video moet elke halve upload overleven**: de eigenaar zet bestanden één voor één op de hosting.
+  `index.php` gebruikt `achtergrondVan()` alleen als die bestaat, en `$lobbyScherm` alleen als het scherm in
+  `$SCHERMEN` staat; anders gedraagt het zich als de lobby.
+- **De miniatuur van het programmascherm is de echte pagina in een vak** (een iframe op ware grootte,
+  verkleind met `transform: scale`). De pagina meldt zelf waar zijn onderdelen staan (`postMessage`,
+  `lobby-elementen`) en neemt een nieuwe stand meteen aan (`lobby-uitlijning`). Het vak mag nooit opnieuw
+  getekend worden, anders laadt het scherm opnieuw: daarom is "Plek en grootte" een vast geraamte
+  (`PR_SKELET`) met losse vakken, en zet `prMini` het iframe er zelf in. De pagina heeft daarvoor
+  `frame-src 'self'` en `media-src 'self'` nodig in de kopregel Content-Security-Policy.
+- **De proefserver (`php -S`) geeft geen 404 voor een `.php`-adres dat niet bestaat**: hij stuurt het naar de
+  dichtstbijzijnde `index.php`, dus in het proefpaneel geeft `lichtkrant_raw.php` na het weghalen gewoon 200
+  met het oude paneel als inhoud. Of een bestand echt weg is zie je dus aan de inhoud, of op de hosting.
+- **Een proef die klikt op iets wat de pagina net opnieuw getekend heeft, klikt in het niets**: de lijst met
+  films van het oude paneel wordt na elke klik vervangen, en een knop die je daarvoor had opgezocht zit dan
+  niet meer in de pagina. Zoek de knop voor elke klik opnieuw op, anders lijkt iets kapot wat werkt.
+- **Namen van klassen in `beheer_gui.php` botsen makkelijk**: `.prog` bestond al (de streepjes in het
+  schermpje van een laptop, `position:absolute; right:9%`), en een miniatuur met `class="mini prog"` schoof
+  daardoor 51 pixels naar links. Zoek een naam eerst op voor je hem gebruikt.
 
 ## 10. Wat er nog ligt
 
@@ -1039,11 +1272,31 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
    inloggen zie je het zo: `curl -s https://0111.nl/lab-1/laptops/beheer_gui.php` geeft met de nieuwe versie alleen een
    inlogscherm (er staat `type="password"` in en nergens "Opdrachten"); het ontwerp van ervoor gaf zonder inloggen de hele
    pagina. Of `api.php` nieuw is zie je alleen ingelogd: het nieuwe paneel zegt het bij Toevoegen onder YouTube.
+   Op 13 december is alleen `beheer_gui.php` veranderd (de laptops af: afbeelding, plek en grootte, per regel
+   anders); zonder inloggen zie je dat verschil niet, vraag hem een laptop te kiezen en te kijken of er onder
+   Afbeelding een knop "Afbeelding uploaden…" staat. Later op 13 december de lichtkranten in het nieuwe paneel,
+   met Automatisch: `beheer_gui.php`, `api.php`, `lib.php` en `lichtkrant_gif.php` (vier bestanden). Elke mix
+   werkt: zonder de nieuwe `api.php` en `lib.php` zegt het paneel bij het vinkje dat Automatisch nog niet kan,
+   zonder het nieuwe gifje staat er een rode regel onder het voorbeeld. Zonder inloggen te zien:
+   `curl -sI https://0111.nl/lab-1/laptops/lichtkrant_gif.php` moet `X-Lichtkrant-Auto: aan` of `uit` geven
+   (dan staan het nieuwe gifje en de nieuwe `lib.php` er). Automatisch staat uit tot hij het vinkje zet.
+   Nog later op 13 december het programmascherm met verdieping 3: `beheer_gui.php` en `api.php` in
+   `/lab-1/laptops/`, en **in `/lab-1/lobby-video/`** `config.php` en `index.php` (dat is de `config.php` van
+   lobby-video, een ander bestand dan die van het paneel; `verdieping3.php` bestaat niet meer). Zonder inloggen
+   te zien: `curl -s https://0111.nl/lab-1/lobby-video/ | grep -o 'var schermId = "[a-z0-9]*"'` moet
+   `"verdieping3"` geven en hetzelfde met `?scherm=lobby` erachter `"lobby"` (voor meer afbeeldingen tegelijk,
+   dezelfde dag: `beheer_gui.php`, `api.php` en `lib.php`, en op de laptops `git pull` en de speler herstarten; elke
+   mix van oud en nieuw werkt, dan met één afbeelding). Geven ze allebei `"lobby"`, dan
+   staat een van de twee bestanden er nog niet. **Stand op 16 december** (met curl nagekeken): het nieuwe paneel, het
+   gifje met Automatisch (aan) en lobby-video met verdieping 3 staan live, beide adressen geven het goede scherm, en de
+   eigenaar ziet Verdieping 3 in `beheer_gui.php` ("top werkt"). Nog niet weggehaald van de hosting: `lichtkrant.php`
+   en `lichtkrant_raw.php`.
    Controleer met curl of alles op de hosting staat: de opdracht moet de
    velden `playlist`, `skip`, `youtube`, `overlay.af_en_toe`, `overlay.ritme`, `overlay.eigen_tekst`, `overlay.eigen_opmaak`, `overlay.afbeelding` en `seek.naar` bevatten, en
    `https://0111.nl/lab-1/lobby-video/beheer.php` moet doorsturen (302) naar het paneel, en
-   `https://0111.nl/lab-1/laptops/lichtkrant_raw.php` moet zonder inloggen 200 geven, `text/plain`, met
-   precies 6 × `tekens` tekens en geen regeleinde; `lichtkrant_gif.php` moet zonder inloggen 200 geven,
+   `https://0111.nl/lab-1/laptops/lichtkrant_raw.php` moet sinds 13 december **404** geven (de kale regel en
+   de kopieerregel zijn weggehaald; staat hij er nog, dan heeft de eigenaar de twee bestanden nog niet van de
+   hosting gehaald); `lichtkrant_gif.php` moet zonder inloggen 200 geven,
    `image/gif`, 1584 bij 11 pixels (`curl -s -o x.gif …` en dan `file x.gif`). Speler
    en paneel van verschillende versies werken samen (hoofdstuk 4); alleen 'af en toe' en springen
    naar een tijd doen dan gewoon aan of niets, en een oude speler toont bij een eigen tekst gewoon
@@ -1145,7 +1398,15 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
    filmbeeld). **Nog niet in echte mpv gezien**, dus op een laptop te testen: of de afbeelding goed over de
    film staat en de tekst erboven komt (twee lagen in mpv); of hij op de goede plek staat op een scherm met
    Windows-schaling (125 of 150 %); of hij blijft staan zonder knipperen als de volgende film begint; en of
-   het uploaden op de echte hosting werkt (daar is niets naartoe gestuurd: het is productie).
+   het uploaden op de echte hosting werkt (daar is niets naartoe gestuurd: het is productie). En **meer
+   afbeeldingen tegelijk** (13 december): getest met de echte spelercode en een nep-mpv tegen een proefpaneel (drie
+   tegelijk uploaden met een fout bestand ertussen, acht en een negende, elk apart verplaatsen, eraf en erop, een
+   laptop met de oude speler, het oude paneel, halve uploads, na een herstart). Nog niet in echte mpv gezien, en
+   niet op een trage laptop (acht grote afbeeldingen samenvoegen kost bij elke klik even rekentijd).
+   En de **evenementen** (16 december): getest met de echte website, de echte spelercode en een nep-mpv tegen een
+   proefpaneel. Nog niet in echte mpv op Windows gezien: het faden, de letter van de korte tekst (Segoe UI), en of een
+   trage laptop het tekenen binnen de 2 seconden pauze haalt (op de Mac 0,05 tot 0,2 seconde). Naar de hosting:
+   `beheer_gui.php`, `api.php` en `lib.php`; op de laptops `git pull`.
 10. **Spotlight met alleen een naam** (gevraagd als vraag, niet als opdracht, 4 december). Nu vult
    iemand de map met de hand. De filmpagina op lab-1.nl heeft alles behalve het trailerbestand en
    perscitaten: titel, poster, cast, regie, feiten, tekst en het YouTube-nummer van de trailer; een
@@ -1302,10 +1563,11 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
    kop met wat er speelt en de voortgang (Vorige, Volgende, +30 s, Spring naar), het onderdeel Wat speelt (Films:
    speellijsten en losse films per map; YouTube: toevoegen, afspelen, stoppen, uit de lijst halen; Uitgelicht:
    afspelen, stoppen, scènes) en het onderdeel Tekst (uit / af en toe / altijd, de seconden, filmprogramma of
-   eigen tekst, welke films opvallen, afgelopen films, kleur, letter en links / midden / rechts). **Nog niet
-   gebouwd**, in de pagina gemerkt met "komt nog" en een link naar het oude paneel: Afbeelding, Plek en grootte,
-   'per regel anders' van de eigen tekst, het tabblad Programmascherm & iPads (met verdieping 3), het tabblad
-   Lichtkranten, Uitgelicht maken, en de echte opdrachten voor Simpel. Bovenaan de pagina staat "In aanbouw".
+   eigen tekst, welke films opvallen, afgelopen films, kleur, letter en links / midden / rechts), en sinds 13
+   december ook 'Per regel anders', Afbeelding en Plek en grootte (zie "De laptops zijn af" hieronder). **Nog niet
+   gebouwd**, in de pagina gemerkt met "komt nog": Uitgelicht maken en de echte opdrachten voor Simpel (de
+   tabbladen Lichtkranten en Programmascherm & iPads staan er sinds 13 december, zie onderaan dit punt).
+   Bovenaan de pagina staat "In aanbouw".
    Eén ding kwam erbij in `api.php`: YouTube toevoegen zonder af te spelen (hoofdstuk 4); het oude paneel merkt
    daar niets van. **Keuzes van Claude, nog niet door hem beoordeeld**: (1) één wachtwoord, hetzelfde als het
    oude paneel (de vraag of personeel een eigen ingang krijgt staat nog open); (2) de vriendelijke namen van de
@@ -1331,7 +1593,117 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
    moeten `beheer_gui.php` en `api.php`. Vragen die nog bij hem liggen (geen houdt de bouw tegen): of personeel
    een eigen wachtwoord krijgt dat alleen Simpel laat zien; of verdieping 3 een liggend scherm is zoals de lobby;
    en of Automatisch op de lichtkranten een titel die niet past zelf mag inkorten met … (zijn eis was "nooit stil
-   inkorten", en 's nachts is er niemand om het goed te keuren).
+   inkorten", en 's nachts is er niemand om het goed te keuren; beantwoord op 13 december: ja, hoofdstuk 8).
+   **De laptops zijn af** (13 december). Op de vraag wat er hierna gebouwd moest worden koos de eigenaar "Laptops
+   afmaken" (de andere keuze was Lichtkranten). In `beheer_gui.php` werken nu ook: (a) bij de eigen tekst **Per
+   regel anders** (per regel grootte met − en +, letter en kleur, en "Alle regels weer gelijk"; alleen te zien als
+   de tekst op de laptop twee of meer regels heeft); (b) het onderdeel **Afbeelding**: uploaden, de lijst met
+   tegels (een tik zet hem op deze laptop), "Van het scherm halen", het kruisje dat hem uit de lijst haalt, en
+   één regel over hoe het ervoor staat (de laptop heeft hem nog niet, haalt hem op, het lukt niet, oude speler);
+   (c) het onderdeel **Plek en grootte**: kiezen wat je verplaatst (Geheel, Titel, Lijst; bij een eigen tekst
+   alleen die; de afbeelding als er een staat), de **miniatuur van de laptop** met een vak om elk onderdeel (een
+   tik op een vak kiest het), pijltjes, negen vaste plekken, Grootte − en +, Schermvullend en Terug naar
+   standaard. Er is alleen `beheer_gui.php` veranderd: het gebruikt wat `api.php` en `lib.php` sinds 8 december
+   al kunnen (hoofdstuk 4), en `index.php` is niet aangeraakt. **Keuzes van Claude, nog niet door hem
+   beoordeeld**: (1) snel klikken wordt één opdracht: de pagina laat het meteen zien, wacht een kwart seconde en
+   stuurt dan het eindresultaat (`schuif` in het script; zolang er zo'n opdracht onderweg is neemt de pagina de
+   stand van de server niet over, en mislukt het versturen dan springt alles terug en staat de fout in beeld);
+   (2) het vak in de miniatuur schuift meteen mee, het plaatje volgt als de laptop opnieuw getekend heeft;
+   (3) Geheel, Titel en Lijst schuiven een half procent van het scherm per klik en groeien 5 % (zoals het oude
+   paneel), de eigen tekst en de afbeelding schuiven 2,5 % van de vrije ruimte en groeien 10 % en 5 %; aan de
+   rand zegt de pagina "Verder kan niet"; (4) met een eigen tekst kun je alleen die tekst en de afbeelding
+   verplaatsen; (5) 'Per regel anders' werkt op de tekst die op de laptop staat (na Tonen), niet op wat je nog
+   typt, en de grootte stapt door 50, 60, 75, 100, 125, 150, 200 en 250 %; (6) een tik op een tegel zet de
+   afbeelding meteen op de gekozen laptop, zonder aparte knop Tonen; (7) Terug naar standaard zet bij de eigen
+   tekst plek, grootte en links / midden / rechts terug, de kleur, de letter en de opmaak per regel blijven;
+   (8) de regel "Past zo groot niet: de laptop toont hem op N %" komt pas als de laptop de tekst op die grootte
+   getekend heeft. **Voor wie verder bouwt**: de miniatuur is één plaatje dat de pagina vasthoudt en na elke
+   verversing terugzet (`plaatsMini`), anders knippert het bij elke klik; het veld om een bestand te kiezen staat
+   buiten de stukken die opnieuw getekend worden. **Getest** zoals hierboven, met nep-laptops die nu ook de
+   afbeelding bij het paneel ophalen en een miniatuur met vakken terugsturen (nagetekend met PHP, niet de echte
+   speler): PNG met doorzichtigheid, JPG en WebP, een bestandsnaam met `<`, `&` en `"`, te groot, geen plaatje,
+   een plaatje dat de laptop niet kan lezen, uit de lijst halen terwijl hij aan staat, alle knoppen en grenzen
+   van Plek en grootte, zes snelle klikken (één opdracht met de goede som), de opmaak per regel met een lege
+   regel ertussen, een oude speler, en de breedtes 1280, 800, 375 en 278. **Niet getest**: de hosting, de echte
+   laptops (de echte miniatuur en vakken van de speler), een echte telefoon of tablet, Safari, en het venster
+   van de computer om een bestand te kiezen (het bestand is door een script in het veld gezet). Naar de hosting
+   moet hiervoor alleen `beheer_gui.php`. Hierna te bouwen, in de volgorde die hij kiest: Lichtkranten,
+   Programmascherm & iPads, Uitgelicht maken, de echte opdrachten voor Simpel.
+   **De lichtkranten staan erin, met Automatisch** (13 december). Na "Laptops afmaken" koos de eigenaar
+   "Lichtkranten". Voor de bouw beantwoordde hij vier vragen over Automatisch (hoofdstuk 8). In `beheer_gui.php`
+   is het tabblad Lichtkranten nu echt: bovenaan de zes lichtkranten met **het gifje zelf** (rood op zwart),
+   daaronder vier onderdelen. *Tekst*: het vinkje Automatisch met "Films vanaf" (− en +), de zes invulregels
+   met erachter de lampjes van de 264 en bij Automatisch een knopje auto of zelf, een kruisje per regel, de
+   aanvulknop "Films vanaf 19:00 → 1 tot 6", Alles leegmaken, en de films van vandaag en morgen met knopjes 1
+   tot 6 en een zoekvak. *Letter*: de tien lettertypes en de grootte. *Beweging*: het logo. *Gifje*: de vaste
+   maten en het adres. In Simpel is de tegel Lichtkranten echt (met het gifje erin); in het vak staan
+   Automatisch, "Films van vanavond erop", Alles leegmaken en het logo. Het venster "Zo goedkeuren" komt bij
+   alles wat je zelf doet en niet past. **Veranderd**: `beheer_gui.php`, `lib.php` (Automatisch), `api.php`
+   (de velden `auto`, `vanaf`, `zelf`, `kan_auto`) en `lichtkrant_gif.php` (roept Automatisch aan voor het
+   tekent, en zegt dat in een kopregel); `index.php`, `lichtkrant.php` en `lichtkrant_raw.php` niet. **Keuzes
+   van Claude, nog niet door hem beoordeeld** (de hele lijst staat in `todo.md`, deel 0): hoe Automatisch de
+   lichtkranten verdeelt en wat 'zelf' betekent (hoofdstuk 8); typen, het kruisje of een film erop tikken
+   maakt een automatische lichtkrant 'zelf', een tik op het knopje geeft hem terug; de aanvulknop maakt met
+   Automatisch aan alles weer automatisch (staat er eigen tekst, dan vraagt hij het eerst) en zet met
+   Automatisch uit de films er één keer op; Alles leegmaken zet Automatisch uit; kleiner maken vraagt nooit om
+   goedkeuring, groter wel; het logo heet Geen logo / Glijdt voorbij / Verschijnt en verdwijnt; het oude paneel
+   blijft bruikbaar terwijl Automatisch aan staat (typen of het kruisje daar maakt de lichtkrant 'zelf', een
+   film toekennen op een automatische lichtkrant blijft niet staan). **Getest** met een proefpaneel en het
+   echte programma van lab-1.nl van die dag (elke knop, het venster, vreemde tekens, zoeken, de vier
+   onderdelen, Simpel), de server los met een nagemaakte klok (overdag, 's nachts, 06:00, een dag zonder
+   films, een film na middernacht), oud en nieuw door elkaar (oude `api.php` en `lib.php`, een oud gifje, het
+   oude paneel), en de breedtes 1280, 800, 375 en 278. **Niet getest**: de hosting, de echte lichtkranten, een
+   echte nacht, een echte telefoon of tablet, Safari, en of het programma dat het gifje ophaalt last heeft van
+   het wachten (het gifje haalt nu hooguit eens per tien minuten eerst het filmprogramma op; is lab-1.nl
+   traag, dan duurt dat tot 5 seconden). Naar de hosting: de vier bestanden hierboven; Automatisch staat uit
+   tot hij het vinkje zet. Open bij hem: of de kopieerregel en de kale regel weg mogen, en of de ruimte
+   tussen tijd en titel in lampjes moet (nu 5 spaties). Hierna te bouwen: Programmascherm & iPads (met
+   verdieping 3), Uitgelicht maken, de echte opdrachten voor Simpel.
+   **Het programmascherm staat erin, met verdieping 3** (13 december). Na de lichtkranten koos de eigenaar
+   "Programmascherm". In `beheer_gui.php` is het tabblad Programmascherm & iPads nu echt: bovenaan "Lobby
+   openen" en "Verdieping 3 openen", en drie onderdelen. *Weergave*: welke films opvallen (De volgende, Hele
+   avond, Alles gelijk), het effect en de afgelopen films, voor alle schermen samen. *Achtergrond*: "Welk
+   scherm?" (Lobby en iPads, of Verdieping 3), dan een video uit de map lobby-video (met een plaatje) of een
+   effen kleur. *Plek en grootte*: "Welk scherm?" (Lobby,
+   Verdieping 3, de vier iPads), "Wat verplaats je?" (Geheel, Video, Klok, Titel, Lijst; bij een iPad Cijfer),
+   het echte scherm als miniatuur met vakken, pijltjes en Grootte.
+   In Simpel zijn de tegels Lobby en Verdieping 3 echt. **Veranderd**: `beheer_gui.php` en `api.php` in de
+   PHP-map, en in `__LAB1/lobby-video`: `config.php` en `index.php` (een kopie
+   van voor de wijziging staat in `__LAB1/lobby-video_kopie_13dec/`; `config.json` is niet aangeraakt).
+   `index.php` van het paneel niet. De keuzes van Claude staan in hoofdstuk 8 en in `todo.md`, deel 0.
+   **Getest** met het proefpaneel en een proefkopie van lobby-video: de lobby en de iPads geven dezelfde
+   pagina als ervoor (met `diff` vergeleken), de achtergrond per scherm, plek en grootte op drie schermen,
+   Simpel, oud en nieuw door elkaar (ook lobby-video met maar een deel van de bestanden), en de breedtes
+   1280, 800, 375 en 300. **Niet getest**: de hosting, de echte schermen, een staand scherm, Safari en een
+   echte iPad. Naar de hosting: `beheer_gui.php` en `api.php` in `/lab-1/laptops/`, en `config.php` en
+   `index.php` in `/lab-1/lobby-video/` (let op: twee verschillende `config.php`). Het scherm op verdieping 3
+   blijft `https://0111.nl/lab-1/lobby-video/` openen; het scherm in de lobby moet
+   `https://0111.nl/lab-1/lobby-video/?scherm=lobby` openen. Het scherm op verdieping 3 is
+   liggend (zijn antwoord van 13 december); of de maat klopt zie je als het hangt. Hierna te bouwen:
+   Uitgelicht maken en de echte opdrachten
+   voor Simpel. Het nieuwe paneel kan nu alles wat het oude kan, behalve de kopieerregel van de lichtkranten;
+   of het oude paneel weg mag is aan hem, niet voorstellen te doen zonder dat hij erom vraagt.
+   **Opdrachten voor Simpel: "bijna niks doen"** (13 december). Na het programmascherm koos hij "Opdrachten
+   Simpel". Claude vroeg welke opdrachten er moesten komen (vier voorstellen voor de hoeken, drie voor de
+   lichtkranten of alles tegelijk, en voor welke laptops ze gelden). Op alle drie de vragen antwoordde hij:
+   "bijna niks doen". **Er is dus niets gebouwd en niets veranderd**: de drie voorbeelden (Films in de hoeken,
+   Haardvuur in de hoeken, Vroeg Pieken uitlichten) staan er nog en werken, op elke laptop die online is. Wat
+   hij er precies mee bedoelde is niet nagevraagd (uitleg van Claude: nu niets verzinnen). Leg hem niet
+   opnieuw een lijst met bedachte opdrachten voor en bouw geen onderbouw voor opdrachten die er nog niet zijn.
+   Noemt hij zelf een opdracht, zet die dan in `OPDRACHTEN` bovenin het script van `beheer_gui.php`: een
+   opdracht voor de laptops is daar één regel. Een opdracht voor de lichtkranten of het programmascherm kan de
+   lijst nu nog niet (hij stuurt alleen opdrachten naar laptops); bouw dat pas als hij er zo een vraagt.
+   **Het oude paneel nagekeken** (13 december, op zijn vraag "werkt de oude gui index.php ook dan nog steeds
+   goed?"). Met alle bestanden van die dag (`api.php`, `lib.php`, het gifje, de nieuwe lobby-video) zijn in een
+   proefpaneel de drie tabbladen van `index.php` doorlopen: Laptops (tekst aan, modus, afgelopen films, een
+   film, volgende, +30 s, eigen tekst, uitlijnen en standaard, spotlight), Lobbyscherm & iPads (modus, effect,
+   filmgeschiedenis, andere video, kleur, en uitlijnen met de miniatuur op de lobby, verdieping 3, iPad zaal 2
+   en iPad zaal 4 & 5) en Lichtkranten (typen, een film erop, een tweede, een derde geweigerd, eraf, Volgende 6
+   films met het venster, lettertype, grootte, animatie, tekens per rij, het kruisje, alles leeg). Alles
+   werkte, zonder foutmeldingen in de console. Wat er in het oude paneel anders is dan voor 13 december:
+   Verdieping 3 staat vanzelf in de lijst met schermen bij Uitlijnen; de knop "Kopieerregel ↗" wijst naar een
+   pagina die weg is; en staat Automatisch aan (dat kan alleen in het nieuwe paneel), dan blijft een film die
+   je in het oude paneel op een automatische lichtkrant zet niet staan. Niet getest: de hosting.
 
 ## 11. Dit bestand bijhouden
 

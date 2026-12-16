@@ -29,6 +29,9 @@ geheugen) die één op één als mpv-overlay over het beeld kan.
 groot in het midden, in dezelfde letter en met dezelfde schaduw (wens van de eigenaar, 4 december).
 Met `opmaak` (8 december) kiest het paneel de grootte, de plek op het scherm, de kleur, en per regel
 een eigen grootte, kleur en letter; zie `eigen_opmaak_van` in config.py.
+
+`render_evenement(kaart, poster, w, h, plek)` tekent één evenement van LAB-1 (16 december): de poster, en ernaast
+wanneer het is, de titel en een korte tekst.
 """
 
 from __future__ import annotations
@@ -43,6 +46,7 @@ from PyQt6.QtGui import QColor, QFont, QFontDatabase, QFontMetricsF, QImage, QPa
 from PyQt6.QtWidgets import QGraphicsBlurEffect, QGraphicsPixmapItem, QGraphicsScene
 
 from .config import DEFAULT_UITLIJNING, eigen_opmaak_van, uitlijning_van  # noqa: F401 — ook voor oude importeurs
+from .evenementen import Kaart
 from .programma import Lijst
 
 _log = logging.getLogger("cineplayer.overlay")
@@ -444,3 +448,97 @@ def render_tekst(tekst: str, w: int, h: int, opmaak: dict[str, Any] | None = Non
     p.end()
     vak = QRectF(links, y0 + (hoogte - blok_h) * (0.5 + o["y"] / 100), blok_w, blok_h)
     return Rendered(img, {"eigen": _frac(QTransform(), vak, max(1, w), max(1, h))} if teksten else {}, schaal=fit)
+
+
+GOUD = QColor(240, 180, 84)                         # het goud van LAB-1
+
+
+def render_evenement(kaart: Kaart, poster: QImage | None, w: int, h: int, plek: dict[str, Any]) -> Rendered:
+    """Eén evenement: links de poster, rechts wanneer (goud), de titel en een korte tekst, allemaal met de schaduw
+    van het programma. Rustig bedoeld: geen vlak achter de tekst en alles links uitgelijnd.
+
+    Het blok is bij elk evenement even groot (`s` procent van de standaard) en staat op dezelfde plek (`x`, `y`:
+    -50..50 binnen de vrije ruimte), zodat er bij het wisselen niets verspringt. Past de tekst niet in de hoogte van
+    de poster, dan wordt hij kleiner. Er is één vak: `evenement`."""
+    img = QImage(max(1, w), max(1, h), QImage.Format.Format_ARGB32_Premultiplied)
+    img.fill(Qt.GlobalColor.transparent)
+    vw, vh = w / 100.0, h / 100.0
+    x0, x1, y0, y1 = 5 * vw, w - 5 * vw, 6 * vh, h - 6 * vh
+    maat = min(float(plek["s"]) / 100, (x1 - x0) / (72 * vw), (y1 - y0) / (44 * vh))
+    blok_w, blok_h = 72 * vw * maat, 44 * vh * maat
+    links = x0 + (x1 - x0 - blok_w) * (0.5 + plek["x"] / 100)
+    top = y0 + (y1 - y0 - blok_h) * (0.5 + plek["y"] / 100)
+
+    tekst_x = links
+    if poster is not None and not poster.isNull():
+        schaal = min(blok_h / poster.height(), 0.34 * blok_w / poster.width())
+        pw, ph = poster.width() * schaal, poster.height() * schaal
+        vak = QRectF(links, top + (blok_h - ph) / 2, pw, ph)
+        _schaduw_vlak(img, vak, 0.035 * blok_h)
+        p = QPainter(img)
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        p.drawImage(vak.toRect(), poster.scaled(max(1, round(pw)), max(1, round(ph)), Qt.AspectRatioMode.IgnoreAspectRatio,
+                                                Qt.TransformationMode.SmoothTransformation))
+        p.end()
+        tekst_x = vak.right() + 2.4 * vw * maat
+    breedte = links + blok_w - tekst_x
+
+    # (tekst, letter, grootte als deel van het blok, regelhoogte, ruimte erna, kleur)
+    stukken = [(kaart.wanneer.upper(), "dik", 0.125, 1.05, 0.02, GOUD),
+               (kaart.titel.upper(), "dik", 0.215, 0.98, 0.05, QColor(255, 255, 255)),
+               (kaart.tekst, "gewoon", 0.078, 1.32, 0.0, QColor(255, 255, 255))]
+    fit = 1.0
+    while True:
+        rijen: list[tuple[str, QFont, QFontMetricsF, float, float, QColor]] = []
+        for tekst, letter, deel, hoogte, ruimte, kleur in stukken:
+            if not tekst:
+                continue
+            f = _eigen_font(letter, blok_h * deel * fit)
+            if letter == "gewoon":
+                f.setWeight(QFont.Weight.DemiBold)
+            fm = QFontMetricsF(f)
+            regels = _wrap(tekst, fm, breedte)
+            for i, regel in enumerate(regels):
+                rijen.append((regel, f, fm, f.pixelSize() * hoogte, ruimte * blok_h * fit if i + 1 == len(regels) else 0.0, kleur))
+        hoog = sum(r[3] + r[4] for r in rijen)
+        breed = max((r[2].horizontalAdvance(r[0]) for r in rijen), default=0.0)
+        if (hoog <= blok_h and breed <= breedte) or fit <= 0.3:
+            break
+        fit = round(fit - 0.03, 2)
+    y = top + (blok_h - hoog) / 2
+    teksten: list[_Tekst] = []
+    for regel, f, fm, regel_h, ruimte, kleur in rijen:
+        teksten.append(_Tekst(tekst_x, _baseline(y, regel_h, fm), regel, f, kleur, True))
+        y += regel_h + ruimte
+    for t in teksten:
+        em = t.font.pixelSize()
+        _draw_shadow_strook(img, t, em)
+        if em < 0.15 * blok_h:                      # kleine en gouden letters: nog eens, ook leesbaar op een lichte film
+            _draw_shadow_strook(img, t, em)
+            _draw_shadow_strook(img, t, 1.8 * em)
+    p = QPainter(img)
+    p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    for t in teksten:
+        p.setFont(t.font)
+        p.setPen(t.color)
+        p.drawText(QPointF(t.x, t.baseline), t.text)
+    p.end()
+    return Rendered(img, {"evenement": _frac(QTransform(), QRectF(links, top, blok_w, blok_h), max(1, w), max(1, h))})
+
+
+def _schaduw_vlak(canvas: QImage, vak: QRectF, straal: float) -> None:
+    """Een zachte schaduw rond een rechthoek (de poster), zodat hij loskomt van de film."""
+    rand = 3 * straal
+    buiten = vak.adjusted(-rand, -rand, rand, rand).intersected(QRectF(canvas.rect())).toAlignedRect()
+    if buiten.isEmpty():
+        return
+    mask = QImage(buiten.size(), QImage.Format.Format_ARGB32_Premultiplied)
+    mask.fill(Qt.GlobalColor.transparent)
+    p = QPainter(mask)
+    p.fillRect(vak.translated(-buiten.x(), -buiten.y()), QColor(0, 0, 0))
+    p.end()
+    p = QPainter(canvas)
+    p.setOpacity(0.55)
+    p.drawImage(buiten.topLeft(), _blurred(mask, straal))
+    p.end()

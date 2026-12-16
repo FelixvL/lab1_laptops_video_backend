@@ -38,7 +38,7 @@ from PyQt6.QtWidgets import QApplication, QLabel, QMainWindow, QSizePolicy, QSta
 
 from . import __version__
 from .afbeelding_laag import Afbeeldinglaag
-from .config import Config, State, clean_player_id, parse_overlay, update_settings
+from .config import Config, State, afbeeldingen_van, clean_player_id, parse_overlay, update_settings
 from .controller import PlayerController
 from .library import resolve_video, scan_videos
 from .playlists import Playlist, basename_index, delete_playlist, import_playlist, load_playlists
@@ -280,7 +280,7 @@ class KioskWindow(QMainWindow):
         self.rescan()
         self._refresh_playlists()
         self.tekstlaag.configure(self.state.overlay)
-        self.afbeelding.configure(self.state.overlay.get("afbeelding"))
+        self.afbeelding.configure(afbeeldingen_van(self.state.overlay))
         # Bij het opstarten een willekeurige film (wens van de eigenaar); daarna loopt de map door.
         # De eerste poll van het paneel verandert dit alleen als daar intussen iets anders is gekozen.
         self._ready = True
@@ -590,7 +590,7 @@ class KioskWindow(QMainWindow):
             self.state.overlay = overlay
             bijzaak = True
             self.tekstlaag.configure(overlay)
-            self.afbeelding.configure(overlay.get("afbeelding"))
+            self.afbeelding.configure(overlay["afbeeldingen"])
 
         differs = (video != self.state.video or playlist != self.state.playlist
                    or spot != self.state.spotlight or yt != self.state.youtube)

@@ -60,11 +60,15 @@ DEFAULT_EIGEN_OPMAAK: dict[str, Any] = {"s": 100, "x": 0, "y": 0, "lijn": "midde
                                         "letter": "dik", "regels": []}
 AFBEELDING_S = (5, 100)          # grootte van de afbeelding: procent van het scherm (100 = zo groot als past)
 DEFAULT_AFBEELDING: dict[str, Any] = {"naam": "", "s": 40, "x": 0, "y": 0}
+AFBEELDINGEN_MAX = 8             # zoveel afbeeldingen tegelijk over de film (zoals AFBEELDING_TEGELIJK in php/lib.php)
+EVENEMENTEN_S = (40, 200)        # grootte van de evenementen: procent van de standaardmaat
+DEFAULT_EVENEMENTEN: dict[str, Any] = {"aan": False, "s": 100, "x": -50, "y": 50}      # standaard linksonder
 DEFAULT_OVERLAY: dict[str, Any] = {"aan": False, "af_en_toe": False, "ritme": dict(DEFAULT_RITME),
                                    "modus": "highlight", "geschiedenis": 30,
                                    "uitlijning": {k: dict(v) for k, v in DEFAULT_UITLIJNING.items()},
                                    "eigen_tekst": "",
                                    "eigen_opmaak": {**DEFAULT_EIGEN_OPMAAK, "regels": []},
+                                   "evenementen": dict(DEFAULT_EVENEMENTEN),
                                    "afbeelding": dict(DEFAULT_AFBEELDING)}
 
 
@@ -162,6 +166,29 @@ def afbeelding_van(v: Any) -> dict[str, Any]:
             "y": _getal(d.get("y"), -50, 50, 0)}
 
 
+def afbeeldingen_van(overlay: Any) -> list[dict[str, Any]]:
+    """De afbeeldingen die tegelijk over de film staan, de onderste eerst. Een paneel van voor 13 december 2026 kent
+    alleen `afbeelding` (één): die is dan de hele lijst. Elke afbeelding staat er hooguit één keer in."""
+    d = overlay if isinstance(overlay, dict) else {}
+    lijst = d.get("afbeeldingen")
+    uit: dict[str, dict[str, Any]] = {}
+    for v in lijst if isinstance(lijst, list) else [d.get("afbeelding")]:
+        a = afbeelding_van(v)
+        if a["naam"] and a["naam"] not in uit and len(uit) < AFBEELDINGEN_MAX:
+            uit[a["naam"]] = a
+    return list(uit.values())
+
+
+def evenementen_van(v: Any) -> dict[str, Any]:
+    """De evenementen van LAB-1 in plaats van het filmprogramma: `aan`, `s` de grootte (procent van de standaard), `x`
+    en `y` de plek binnen de vrije ruimte (-50..50). Zoals clean_evenementen() in php/lib.php."""
+    d = v if isinstance(v, dict) else {}
+    return {"aan": d.get("aan") is True,
+            "s": _getal(d.get("s"), *EVENEMENTEN_S, DEFAULT_EVENEMENTEN["s"]),
+            "x": _getal(d.get("x"), -50, 50, DEFAULT_EVENEMENTEN["x"]),
+            "y": _getal(d.get("y"), -50, 50, DEFAULT_EVENEMENTEN["y"])}
+
+
 def parse_overlay(v: Any, basis_uitlijning: dict[str, dict[str, float]] | None = None) -> dict[str, Any]:
     """Tekstlaag-instellingen uit command.json/state.json netjes maken (onbekend = standaard)."""
     d = v if isinstance(v, dict) else {}
@@ -170,6 +197,7 @@ def parse_overlay(v: Any, basis_uitlijning: dict[str, dict[str, float]] | None =
     except (TypeError, ValueError):
         geschiedenis = 30
     modus = d.get("modus")
+    afbeeldingen = afbeeldingen_van(d)
     # aan + af_en_toe = de stand 'af en toe' (ritme.py); een paneel zonder dit veld geeft gewoon aan of uit
     return {"aan": bool(d.get("aan", False)),
             "af_en_toe": bool(d.get("af_en_toe", False)),
@@ -179,8 +207,11 @@ def parse_overlay(v: Any, basis_uitlijning: dict[str, dict[str, float]] | None =
             "uitlijning": uitlijning_van(d.get("uitlijning"), basis_uitlijning),
             "eigen_tekst": eigen_tekst_van(d.get("eigen_tekst")),
             "eigen_opmaak": eigen_opmaak_van(d.get("eigen_opmaak")),
-            # een afbeelding over de film, los van de stand van de tekst (afbeelding_laag.py)
-            "afbeelding": afbeelding_van(d.get("afbeelding"))}
+            "evenementen": evenementen_van(d.get("evenementen")),
+            # afbeeldingen over de film, los van de stand van de tekst (afbeelding_laag.py); `afbeelding` is de eerste
+            # ervan: die kijkt een paneel dat er maar één kent
+            "afbeelding": dict(afbeeldingen[0]) if afbeeldingen else {**afbeelding_van(d.get("afbeelding")), "naam": ""},
+            "afbeeldingen": afbeeldingen}
 
 
 def _read_json(path: Path) -> dict[str, Any]:

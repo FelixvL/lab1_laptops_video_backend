@@ -25,6 +25,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from typing import Iterable
 
 _log = logging.getLogger("cineplayer.afbeelding")
 
@@ -114,8 +115,10 @@ def haal_op(server_url: str, api_key: str, naam: str, doel: Path | None = None, 
     return doel
 
 
-def ruim_op(map_: Path | None = None, houd: str = "", maximum: int = BEWAAR) -> int:
-    """Oude afbeeldingen weggooien: de nieuwste `maximum` blijven, en `houd` altijd. Geeft het aantal terug."""
+def ruim_op(map_: Path | None = None, houd: str | Iterable[str] = "", maximum: int = BEWAAR) -> int:
+    """Oude afbeeldingen weggooien: de nieuwste `maximum` blijven, en `houd` (één naam of meer) altijd. Geeft het
+    aantal terug."""
+    houd = {houd} if isinstance(houd, str) else set(houd)
     map_ = map_ or MAP
     try:
         bestanden = sorted((p for p in map_.iterdir() if p.is_file() and naam_ok(p.name)),
@@ -124,7 +127,7 @@ def ruim_op(map_: Path | None = None, houd: str = "", maximum: int = BEWAAR) -> 
         return 0
     weg = 0
     for p in bestanden[maximum:]:
-        if p.name == houd:
+        if p.name in houd:
             continue
         try:
             p.unlink()

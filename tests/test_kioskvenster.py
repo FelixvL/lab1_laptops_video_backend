@@ -441,7 +441,7 @@ def test_een_afbeelding_van_het_paneel_komt_over_de_film_en_blijft_bij_een_ander
     # de tekst erbij aan: de afbeelding blijft, de tekst komt in de laag erboven (nummer 1)
     venster.apply_command({"seq": 8, "video": "a2.mp4", "overlay": {**stand, "aan": True, "eigen_tekst": "Welkom"}})
     assert any(c[0] == "overlay-add" and c[1] == 1 for c in mpv.cmds) and afb_cmds(venster, "overlay-remove") == []
-    assert set(venster.status_snapshot()["overlay"]["rects"]) == {"eigen", "afbeelding"}
+    assert set(venster.status_snapshot()["overlay"]["rects"]) == {"eigen", "afbeelding", naam}
     # weghalen op het paneel
     venster.apply_command({"seq": 9, "video": "a2.mp4", "overlay": {"aan": True, "eigen_tekst": "Welkom"}})
     assert len(afb_cmds(venster, "overlay-remove")) == 1
@@ -452,7 +452,9 @@ def test_een_afbeelding_van_het_paneel_komt_over_de_film_en_blijft_bij_een_ander
 def test_de_afbeelding_komt_terug_na_een_herstart_en_gaat_weg_bij_het_instellingenvenster(venster, tmp_path: Path, monkeypatch) -> None:
     from cineplayer.config import State
     naam = nep_afbeelding(venster, tmp_path)
-    venster.state.overlay = State.load().overlay | {"afbeelding": {"naam": naam, "s": 100, "x": 0, "y": 0}}
+    bewaard = State.load().overlay | {"afbeelding": {"naam": naam, "s": 100, "x": 0, "y": 0}}
+    del bewaard["afbeeldingen"]                                     # een state.json van voor de lijst kent alleen het losse veld
+    venster.state.overlay = bewaard
     venster.state.save()
     assert State.load().overlay["afbeelding"] == {"naam": naam, "s": 100, "x": 0, "y": 0}      # bewaard in state.json
     venster._after_show()                                           # zo begint de speler na een herstart
@@ -465,3 +467,22 @@ def test_de_afbeelding_komt_terug_na_een_herstart_en_gaat_weg_bij_het_instelling
     assert venster.status_snapshot()["overlay"]["afbeelding_staat"]["toestand"] == "klaar"
     venster.resume_player()
     assert len(afb_cmds(venster, "overlay-add")) == 2
+
+
+def test_twee_afbeeldingen_tegelijk_en_na_een_herstart_weer(venster, tmp_path: Path) -> None:
+    from cineplayer.config import State
+    een = nep_afbeelding(venster, tmp_path)
+    twee = een[:-5] + ("0" if een[-5] != "0" else "1") + een[-4:]   # een tweede naam; de ophaler geeft hetzelfde plaatje
+    venster._after_show()
+    lijst = [{"naam": een, "s": 20, "x": -50, "y": -50}, {"naam": twee, "s": 20, "x": 50, "y": 50}]
+    venster.apply_command({"seq": 5, "video": "a1.mp4", "overlay": {"afbeelding": lijst[0], "afbeeldingen": lijst}})
+    add = afb_cmds(venster, "overlay-add")[-1]                      # één laag in mpv, over het hele beeld
+    assert add[2:4] == (0, 0) and add[7:9] == (venster.afbeelding._w, venster.afbeelding._h)
+    ov = venster.status_snapshot()["overlay"]
+    assert ov["afbeeldingen"] == lijst and ov["afbeelding"] == lijst[0]
+    assert set(ov["rects"]) == {"afbeelding", een, twee} and ov["rects"]["afbeelding"] == ov["rects"][een]
+    assert {n: s["toestand"] for n, s in ov["afbeeldingen_staat"].items()} == {een: "toont", twee: "toont"}
+    assert State.load().overlay["afbeeldingen"] == lijst            # bewaard in state.json, dus ook na een herstart
+    venster.apply_command({"seq": 6, "video": "a1.mp4", "overlay": {"afbeelding": lijst[1], "afbeeldingen": lijst[1:]}})
+    assert set(venster.status_snapshot()["overlay"]["rects"]) == {"afbeelding", twee}
+    assert afb_cmds(venster, "overlay-remove") == []                # de tweede bleef staan, er is niets geknipperd
