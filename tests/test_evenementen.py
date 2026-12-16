@@ -181,9 +181,12 @@ def test_bij_een_storing_geldt_wat_er_bewaard_was(app, tmp_path: Path) -> None:
 
 # ── de opdracht ─────────────────────────────────────────────────────────
 def test_de_instelling_uit_de_opdracht() -> None:
-    std = {"aan": False, "s": 100, "x": -50, "y": 50}
+    std = {"aan": False, "vorm": "poster", "s": 100, "x": -50, "y": 50}
     assert evenementen_van(None) == std == parse_overlay({})["evenementen"]
-    assert evenementen_van({"aan": True, "s": 999, "x": "a", "y": -80}) == {"aan": True, "s": 200, "x": -50, "y": -50}
+    assert evenementen_van({"aan": True, "s": 999, "x": "a", "y": -80}) == {
+        "aan": True, "vorm": "poster", "s": 200, "x": -50, "y": -50}
+    assert evenementen_van({"vorm": "stom"})["vorm"] == "stom"
+    assert evenementen_van({"vorm": "iets"})["vorm"] == evenementen_van({"vorm": ["stom"]})["vorm"] == "poster"
     assert evenementen_van({"aan": 1})["aan"] is False
 
 
@@ -312,6 +315,64 @@ def test_tekenen_met_en_zonder_poster_en_met_een_lange_titel(app) -> None:
             r = uit.rects["evenement"]
             assert (uit.image.width(), uit.image.height()) == (w, h)
             assert r["x"] >= 0 and r["y"] >= 0 and r["x"] + r["w"] <= 1.0001 and r["y"] + r["h"] <= 1.0001
+
+
+def test_als_stomme_film_om_en_om_een_kaart_en_een_stuk_film(scherm) -> None:
+    t, ctrl, na, alle = scherm
+    t.configure({"aan": True, "evenementen": {"aan": True, "vorm": "stom"}})
+    t.set_actief(True, 640, 360)
+    assert nu_op(t) == "Een" and not t.status()["zichtbaar"]            # eerst een stuk film
+    na(tl.STOM_FILM_S - 1)
+    assert ctrl.laag is None
+    na(1.5)                                                             # een derde van het faden: alleen nog zwart ...
+    assert ctrl.laag.pixelColor(320, 180) == ctrl.laag.pixelColor(5, 5) and 0 < ctrl.laag.pixelColor(5, 5).alpha() < 255
+    na(1.5)                                                             # ... en dan staat de kaart er, helemaal dicht
+    assert t._dekking == 1.0 and ctrl.laag.pixelColor(5, 5).alpha() == 255
+    gezien = set()
+    for _ in range(60):                                                 # het beeld leeft
+        na(0.05)
+        gezien.add(id(ctrl.laag))
+    assert len(gezien) > 3 and all(any(id(b) == g for b in t._beelden) for g in gezien)
+    st = t.status()
+    assert st["rects"] == {"evenement": {"x": 0.0, "y": 0.0, "w": 1.0, "h": 1.0}} and st["evenementen"]["vorm"] == "stom"
+    na(tl.STOM_KAART_S)
+    assert nu_op(t) == "Twee" and ctrl.laag is None
+    # ook met één evenement hoort er film tussen
+    del alle[1:]
+    t._op_evenementen(list(alle), "")
+    assert t.cyclisch and t._cyclus_timer.isActive()
+
+
+def test_van_poster_naar_stomme_film_en_terug(scherm) -> None:
+    t, ctrl, na, _ = scherm
+    t.configure({"aan": True, "evenementen": {"aan": True}})
+    t.set_actief(True, 640, 360)
+    na(10)
+    was = nu_op(t)
+    t.configure({"aan": True, "evenementen": {"aan": True, "vorm": "stom"}})
+    assert nu_op(t) == was and t._dekking == 1.0 and len(t._beelden) > 1 and ctrl.laag.pixelColor(5, 5).alpha() == 255
+    t.configure({"aan": True, "evenementen": {"aan": True, "vorm": "poster"}})
+    assert nu_op(t) == was and t._beelden == [] and ctrl.laag.pixelColor(635, 5).alpha() == 0
+    t.configure({"aan": True, "evenementen": {"aan": True, "vorm": "stom"}, "eigen_tekst": "Hallo"})
+    assert not t.stom and t._beelden == [] and not t.cyclisch            # een eigen tekst gaat voor
+    t.configure({"aan": True, "evenementen": {"aan": True, "vorm": "stom"}})
+    t.configure({"aan": False})
+    assert ctrl.laag is None and t._beelden == []
+
+
+def test_de_kaart_van_de_stomme_film_tekenen(app) -> None:
+    from cineplayer import stomme_film as sf
+    assert sf.familie() == "Della Respira"                              # het lettertype zit in fonts/
+    for kaart in (Kaart("Een heel lange titel met “tekens” die ’t lettertype … niet kent " * 3, "Vandaag, 20:00", "Tekst", "a.png"),
+                  Kaart("Kort", "Elke dag", "", ""), Kaart("X" * 80, "Zaterdag 19 december " * 8, "", "")):
+        for w, h in ((1920, 1080), (1080, 1920), (320, 180), (1, 1)):
+            uit = sf.render_stom(kaart, w, h)
+            assert len(uit.beelden) == sf.BEELDEN and uit.image is uit.beelden[0]
+            assert all((b.width(), b.height()) == (w, h) for b in uit.beelden)
+            assert uit.image.pixelColor(w // 2, h - 1).alpha() == 255
+    b = sf.render_stom(Kaart("Kort", "Elke dag", "", ""), 320, 180).image
+    assert sf.via_zwart(b, 1.0) is b and sf.via_zwart(b, 0.0).pixelColor(9, 9).alpha() == 0
+    assert sf.via_zwart(b, 0.5).pixelColor(160, 70).getRgb() == (0, 0, 0, 255)
 
 
 def test_een_verzette_klok_of_een_oude_lijst_haalt_opnieuw_op(scherm, monkeypatch) -> None:

@@ -37,7 +37,7 @@ wanneer het is, de titel en een korte tekst.
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -229,6 +229,7 @@ class Rendered:
     image: QImage
     rects: dict[str, dict[str, float]]      # per element {x, y, w, h} als fractie van het beeld
     schaal: float = 1.0                     # eigen tekst: 1 = op de gevraagde grootte, kleiner = verkleind om te passen
+    beelden: list[QImage] = field(default_factory=list)     # stomme film: versies van hetzelfde beeld om af te wisselen
 
 
 def render_overlay(lijst: Lijst | None, w: int, h: int, *, dim: float = 0.0,

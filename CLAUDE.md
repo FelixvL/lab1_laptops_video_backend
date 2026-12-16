@@ -2,7 +2,7 @@
 
 Dit bestand reist mee met de repository, zodat een Claude op een andere computer na een clone
 meteen weet wat de bedoeling is, wat er besproken en besloten is, en wat er nog ligt.
-Houd het bij: zie "Dit bestand bijhouden" onderaan. Laatst bijgewerkt: 13 december 2026.
+Houd het bij: zie "Dit bestand bijhouden" onderaan. Laatst bijgewerkt: 16 december 2026.
 
 ## 1. Wat dit is
 
@@ -215,7 +215,7 @@ de lobby-website.
 - **Er zijn sinds 12 december twee panelen naast elkaar.** Het oude, `index.php` (donker, de tabbladen
   hierboven; dat kan alles), en het nieuwe, **`beheer_gui.php`** (licht, grote knoppen, de weergaven Simpel en
   Uitgebreid), dat in aanbouw is: de laptops, de lichtkranten en het programmascherm werken daar (13
-  december); wat nog komt is uitgelicht maken en de echte opdrachten voor Simpel. Alleen in het nieuwe zitten
+  december); wat nog komt is uitgelicht maken, en **Simpel is sinds 16 december weer leeg** (hoofdstuk 8). Alleen in het nieuwe zitten
   **Automatisch** voor de lichtkranten (de films van vanavond komen er vanzelf op) en de eigen achtergrond
   van **verdieping 3** (hoofdstuk 8). Zelfde login, dezelfde `api.php`, dezelfde
   opdrachten naar de laptops. Het oude blijft staan tot het nieuwe alles kan; de eigenaar: "de huidige index.php
@@ -913,6 +913,21 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
   standaard"** voor de lobby en de iPads: de standaard is daar de kale opmaak van voor zijn afstellen, één tik
   zou dat wissen (het oude paneel had die knop ook niet). Stel die knop niet voor zonder een manier om terug
   te kunnen. De lobby en de iPads merken niets: hun pagina is gelijk gebleven op een paar regels script na.
+- **Effect Kerst op het lobbyscherm, verdieping 3 en de iPads** (16 december). De eigenaar: "kun je voor de lobbyscherm
+  en ipads maken dat hij een kerst effect heeft". Het is een effect naast Halloween en de andere, dus het staat vanzelf
+  in beide panelen (Weergave, Effect) en geldt voor alle schermen samen. Keuzes van Claude, nog niet door hem
+  beoordeeld: vallende sneeuw, een slinger met lampjes langs de bovenrand, vijf besneeuwde bomen onderin, een
+  donkerblauwe waas over de achtergrond, een gouden streep onder de titel, en een halve minuut na het laden de
+  arrenslee (en daarna om de twee tot vier minuten; de pagina herlaadt zelf elke vijf minuten). Alles staat **achter** de
+  tekst. Geen geluid, en het gaat niet vanzelf aan of uit met de datum. Alleen in lobby-video (`config.php` en
+  `index.php`), niet op de laptops.
+- **Simpel is leeg** (16 december). De eigenaar: "ik wil simpel nog even leeg, daar gaan we in de toekomst nog heel
+  stapsgewijs dingen aan toevoegen." De opdrachten, de tegels en de vakken van Simpel zijn helemaal uit
+  `beheer_gui.php` gehaald (niet verborgen); alleen de schakelaar en een leeg `<div id="simpel">` staan er nog. Alles wat
+  hoofdstuk 10, punt 12 en `todo.md` over de inhoud van Simpel zeggen is dus geschiedenis. **Zet er niets in en stel er
+  niets voor; hij zegt per stap wat erbij komt.** Keuze van Claude: zolang Simpel leeg is opent het paneel in
+  Uitgebreid. De versie met de oude Simpel staat op de ontwikkel-Mac in
+  `__LAB1/beheer_gui_kopie_16dec_met_simpel.php` (om een stuk uit terug te halen; hoeft niet naar de hosting).
 - **Evenementen op de laptops** (16 december). De eigenaar: "die lijst 3 toont alle evenementen, ik wil een rustige
   weergave waarin hij de evenementen van de aankomende twee weken weergeeft. zoek ook op lab1.nl de bijbehorende pagina
   erbij en neem wat informatie van de website mee. hij moet rustig spelen en afwisselen niet te druk. hij komt dus als
@@ -1156,6 +1171,13 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
   staat "kom op zondag"): daarom komt de tekst uit de pagina zelf, en valt een zin over een andere dag weg. Verandert de
   site van opmaak, dan blijven naam en data over en valt de rest weg; proef het met de echte pagina's, niet alleen met de
   tests. Het wisselen gebeurt altijd als er niets in beeld is (begin van een cyclus van `ritme.py`).
+- **Effecten in lobby-video en rekenkracht.** Een effect is een regel in `$EFFECTEN` (`config.php`) plus CSS, een stuk
+  HTML en een scriptblok in `index.php`; aan de panelen hoeft niets. Het draait op oude computers en iPads: laat veel
+  kleine dingen niet elk apart bewegen. Bij Kerst staan de tachtig lampjes in lagen die als geheel feller en zachter
+  worden, en valt de sneeuw op een canvas van hooguit 960 breed met 30 beelden per seconde. Zo kost het minder dan
+  Halloween (gemeten op de ontwikkel-Mac: 2,9 tegen 4,3 seconden rekentijd per 10 seconden; Geen 1 tot 2). Witte
+  sneeuw onderin maakte een volle lijst onleesbaar: houd grote vlakken donker. De slee meteen zien: typ
+  `lobbyKerstSlee()` in de console van de pagina.
 - **"De lobby reageert niet, en verdieping 3 verandert de lobby mee"** (gemeld op 16 december): dat scherm opent dan het
   gewone adres, en dat is verdieping 3. Kijk eerst in `lobby-video/config.json` (zonder inloggen te lezen) of `lobby` en
   `verdieping3` eigen getallen hebben, en open beide adressen; toen klopte dat allemaal en was het alleen het adres op de
@@ -1291,6 +1313,13 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
    gifje met Automatisch (aan) en lobby-video met verdieping 3 staan live, beide adressen geven het goede scherm, en de
    eigenaar ziet Verdieping 3 in `beheer_gui.php` ("top werkt"). Nog niet weggehaald van de hosting: `lichtkrant.php`
    en `lichtkrant_raw.php`.
+   Voor het effect **Kerst** (16 december): `config.php` en `index.php` in `/lab-1/lobby-video/` (een kopie van ervoor
+   staat op de ontwikkel-Mac in `__LAB1/lobby-video_kopie_16dec/`). Zonder inloggen te zien:
+   `curl -s https://0111.nl/lab-1/lobby-video/ | grep -c ks-sneeuw` geeft dan 1 of meer. **Staat er sinds 16 december
+   en is gekozen** (met curl gezien op de lobby, verdieping 3 en de iPads). Hoe het er op de echte schermen en op een
+   echte iPad (Safari) uitziet heeft hij nog niet gezegd.
+   Voor de **lege Simpel** (16 december): `beheer_gui.php` in `/lab-1/laptops/`. Zonder inloggen te zien:
+   `curl -s https://0111.nl/lab-1/laptops/beheer_gui.php | grep -c '\.tegels'` geeft met de nieuwe versie 0.
    Controleer met curl of alles op de hosting staat: de opdracht moet de
    velden `playlist`, `skip`, `youtube`, `overlay.af_en_toe`, `overlay.ritme`, `overlay.eigen_tekst`, `overlay.eigen_opmaak`, `overlay.afbeelding` en `seek.naar` bevatten, en
    `https://0111.nl/lab-1/lobby-video/beheer.php` moet doorsturen (302) naar het paneel, en
@@ -1690,6 +1719,7 @@ Deze dingen zijn uitgeprobeerd of besproken. Stel ze niet opnieuw voor zonder ni
    Haardvuur in de hoeken, Vroeg Pieken uitlichten) staan er nog en werken, op elke laptop die online is. Wat
    hij er precies mee bedoelde is niet nagevraagd (uitleg van Claude: nu niets verzinnen). Leg hem niet
    opnieuw een lijst met bedachte opdrachten voor en bouw geen onderbouw voor opdrachten die er nog niet zijn.
+   (Sinds 16 december is Simpel leeg en bestaat `OPDRACHTEN` niet meer, zie hoofdstuk 8.)
    Noemt hij zelf een opdracht, zet die dan in `OPDRACHTEN` bovenin het script van `beheer_gui.php`: een
    opdracht voor de laptops is daar één regel. Een opdracht voor de lichtkranten of het programmascherm kan de
    lijst nu nog niet (hij stuurt alleen opdrachten naar laptops); bouw dat pas als hij er zo een vraagt.

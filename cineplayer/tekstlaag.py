@@ -26,7 +26,8 @@ Evenementen (16 december): in plaats van het programma toont de laag de evenemen
 twee weken (evenementen.py), rustig, één tegelijk. Bij 'af en toe' staat er elke keer dat de tekst verschijnt een
 volgend evenement; bij 'aan' blijft elk evenement EV_TOON_S seconden staan en faadt dan over in het volgende. Het
 wisselen gebeurt altijd terwijl er niets in beeld is. Is er niets te tonen of is lab-1.nl nooit bereikt, dan blijft
-de film schoon.
+de film schoon. Als stomme film (`vorm` 'stom', stomme_film.py) is elk evenement een tussentitel die het hele scherm
+vult: bij 'aan' om en om een kaart en een stuk film, bij 'af en toe' met de seconden van het paneel.
 
 Voor het uitlijnen op het paneel stuurt de status na elke hertekening een
 miniatuur mee (JPEG, base64) plus de vakken van geheel/titel/lijst, zodat je op
@@ -43,6 +44,7 @@ from __future__ import annotations
 
 import base64
 import logging
+import random
 import time
 from datetime import datetime
 
@@ -55,6 +57,7 @@ from .afbeelding_laag import lees
 from .config import parse_overlay, uitlijning_van
 from .evenementen import Evenement, Kaart
 from .overlay import met_dekking, render, render_evenement, render_tekst
+from .stomme_film import render_stom, via_zwart
 from .programma import Dag, haal_programma, stel_lijst_samen
 
 _log = logging.getLogger("cineplayer.tekstlaag")
@@ -64,6 +67,9 @@ TICK_MS = 5_000       # kijken of de minuut verspringt
 FADE_TICK_MS = 50     # 'af en toe': zo vaak kijken of de dekking verandert (20 beelden per seconde)
 EV_TOON_S = 20.0      # evenementen bij 'aan': zo lang staat er één ...
 EV_PAUZE_S = 2.0      # ... en zo lang is er niets tussen twee evenementen
+STOM_KAART_S = 10.0   # als stomme film bij 'aan': om en om een kaart ...
+STOM_FILM_S = 10.0    # ... en een stuk film, zoals toen
+STOM_TIKKEN = 2       # zo vaak (in tikken van 50 ms) een andere versie van de kaart: tien keer per seconde
 PREVIEW_W = 480       # miniatuur voor het paneel
 PREVIEW_FRESH_S = 8   # zo lang na een hertekening gaat de miniatuur mee in de status (± 2 polls)
 
@@ -110,6 +116,8 @@ class Tekstlaag(QObject):
         self._w = self._h = 0
         self._minuut = ""
         self._laag: QImage | None = None        # de laatst getekende laag, volledig dekkend (None = niets te tonen)
+        self._beelden: list[QImage] = []        # stomme film: versies van de laag die elkaar afwisselen (anders leeg)
+        self._tikken = 0
         self._getoond = False                   # staat er nu iets van de laag in mpv (dekking > 0)
         self._dekking = 0.0                     # hoe dekkend wat er nu in mpv staat is
         self._klok = time.monotonic             # voor het ritme van 'af en toe' (in tests te vervangen)
@@ -158,8 +166,14 @@ class Tekstlaag(QObject):
 
     @property
     def cyclisch(self) -> bool:
-        """Komt en gaat de tekst steeds: bij 'af en toe', en bij 'aan' als er meer dan één evenement afwisselt."""
-        return self.af_en_toe or (self.aan and self.evenementen_aan and len(self._ev_kaarten) > 1)
+        """Komt en gaat de tekst steeds: bij 'af en toe', en bij 'aan' als er meer dan één evenement afwisselt. Als stomme
+        film ook met één evenement: die kaart vult het scherm, dus daartussen hoort film."""
+        return self.af_en_toe or (self.aan and self.evenementen_aan and len(self._ev_kaarten) > (0 if self.stom else 1))
+
+    @property
+    def stom(self) -> bool:
+        """Staan de evenementen aan als tussentitel van een stomme film?"""
+        return self.evenementen_aan and self.instellingen["evenementen"]["vorm"] == "stom"
 
     @property
     def stand_naam(self) -> str:
@@ -173,7 +187,7 @@ class Tekstlaag(QObject):
         if zonder(instellingen) == zonder(self.instellingen):
             self.instellingen = instellingen    # alleen de afbeeldingen zijn anders: dat regelt zijn eigen laag
             return
-        was_cyclisch, was_ev = self.cyclisch, self.aan and self.evenementen_aan
+        was_cyclisch, was_ev, was_stom = self.cyclisch, self.aan and self.evenementen_aan, self.stom
         ander_ritme = instellingen["ritme"] != self.instellingen.get("ritme")
         self.instellingen = instellingen
         _log.info("tekstlaag: %s%s, modus %s, geschiedenis %d min, uitlijning %s%s", self.stand_naam,
@@ -181,7 +195,7 @@ class Tekstlaag(QObject):
                   if self.af_en_toe else "",
                   instellingen["modus"], instellingen["geschiedenis"], instellingen["uitlijning"],
                   f", eigen tekst {self.eigen_tekst!r} met opmaak {instellingen['eigen_opmaak']}" if self.eigen_tekst
-                  else ", evenementen" if self.evenementen_aan else "")
+                  else ", evenementen als stomme film" if self.stom else ", evenementen" if self.evenementen_aan else "")
         if self.aan:
             if not self._feed_timer.isActive():
                 self._feed_timer.start()
@@ -198,7 +212,7 @@ class Tekstlaag(QObject):
         else:
             self._ev_timer.stop()
         if self.cyclisch:
-            if not was_cyclisch or ander_ritme or was_ev != self.evenementen_aan:
+            if not was_cyclisch or ander_ritme or was_ev != self.evenementen_aan or was_stom != self.stom:
                 # van uit naar 'af en toe': eerst een schoon stuk. Van aan naar 'af en toe' (of andere seconden
                 # terwijl de tekst er staat): de tekst blijft eerst staan en gaat dan weg, zonder schok.
                 self._cyclus_start(zichtbaar_nu=self._getoond)
@@ -338,7 +352,9 @@ class Tekstlaag(QObject):
     def _seconden(self) -> tuple[float, float]:
         """(schoon, tekst): bij 'af en toe' zoals op het paneel ingesteld, anders die van de evenementen."""
         r = self.instellingen["ritme"]
-        return (r["schoon"], r["tekst"]) if self.af_en_toe else (EV_PAUZE_S, EV_TOON_S)
+        if self.af_en_toe:
+            return r["schoon"], r["tekst"]
+        return (STOM_FILM_S, STOM_KAART_S) if self.stom else (EV_PAUZE_S, EV_TOON_S)
 
     def _stand(self) -> ritme.Stand:
         """Waar in het ritme we nu zijn."""
@@ -369,6 +385,12 @@ class Tekstlaag(QObject):
             return
         if self._laag is None:
             return
+        if self._beelden and st.dekking > 0.0:
+            self._tikken += 1                   # stomme film: het beeld leeft (andere korrel, stofjes, iets lichter of donkerder)
+            if self._tikken % STOM_TIKKEN == 0:
+                self._laag = random.choice([b for b in self._beelden if b is not self._laag])
+                self._zet(st.dekking)
+                return
         if abs(st.dekking - self._dekking) >= 0.01 or (st.dekking in (0.0, 1.0) and st.dekking != self._dekking):
             self._zet(st.dekking)
 
@@ -388,7 +410,7 @@ class Tekstlaag(QObject):
             self._getoond = False
             self._dekking = 0.0
             return
-        self.ctrl.set_overlay(met_dekking(self._laag, dekking))
+        self.ctrl.set_overlay((via_zwart if self._beelden else met_dekking)(self._laag, dekking))
         self._getoond = True
         self._dekking = min(1.0, dekking)
 
@@ -401,7 +423,7 @@ class Tekstlaag(QObject):
             return
         self._uitgesteld = False
         if not (self.aan and self._actief and self._w > 0):
-            self._laag = None
+            self._laag, self._beelden = None, []
             self._zet(0.0)
             self._maak_preview(None)            # staat er een afbeelding, dan die alleen
             return
@@ -412,10 +434,11 @@ class Tekstlaag(QObject):
             uit = render_tekst(self.eigen_tekst, self._w, self._h, self.instellingen.get("eigen_opmaak"))
             self._eigen_schaal = uit.schaal
         elif self.evenementen_aan and (kaart := self._ev_kaart()) is not None:
-            uit = render_evenement(kaart, self._ev_beeld(kaart), self._w, self._h, self.instellingen["evenementen"])
+            uit = (render_stom(kaart, self._w, self._h) if self.stom else
+                   render_evenement(kaart, self._ev_beeld(kaart), self._w, self._h, self.instellingen["evenementen"]))
         elif self.evenementen_aan or self.dagen is None:
             # nog niets binnen, of geen evenementen: er is niets te tonen (de film blijft schoon)
-            self._laag = None
+            self._laag, self._beelden = None, []
             self.rects = {}
             self._zet(0.0)
             self._maak_preview(None)
@@ -425,7 +448,7 @@ class Tekstlaag(QObject):
                                      geschiedenis=int(self.instellingen["geschiedenis"]))
             self.titel, self.aantal = lijst.titel, len(lijst.films)
             uit = render(lijst, self._w, self._h, uitlijning=self.instellingen["uitlijning"])
-        self._laag = uit.image
+        self._laag, self._beelden = uit.image, uit.beelden
         self.rects = uit.rects
         self._zet(self._doel_dekking())
         self._maak_preview(uit.image)

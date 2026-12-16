@@ -62,7 +62,8 @@ AFBEELDING_S = (5, 100)          # grootte van de afbeelding: procent van het sc
 DEFAULT_AFBEELDING: dict[str, Any] = {"naam": "", "s": 40, "x": 0, "y": 0}
 AFBEELDINGEN_MAX = 8             # zoveel afbeeldingen tegelijk over de film (zoals AFBEELDING_TEGELIJK in php/lib.php)
 EVENEMENTEN_S = (40, 200)        # grootte van de evenementen: procent van de standaardmaat
-DEFAULT_EVENEMENTEN: dict[str, Any] = {"aan": False, "s": 100, "x": -50, "y": 50}      # standaard linksonder
+EVENEMENTEN_VORMEN = ("poster", "stom")     # met de poster over de film, of als tussentitel van een stomme film
+DEFAULT_EVENEMENTEN: dict[str, Any] = {"aan": False, "vorm": "poster", "s": 100, "x": -50, "y": 50}      # standaard linksonder
 DEFAULT_OVERLAY: dict[str, Any] = {"aan": False, "af_en_toe": False, "ritme": dict(DEFAULT_RITME),
                                    "modus": "highlight", "geschiedenis": 30,
                                    "uitlijning": {k: dict(v) for k, v in DEFAULT_UITLIJNING.items()},
@@ -180,10 +181,12 @@ def afbeeldingen_van(overlay: Any) -> list[dict[str, Any]]:
 
 
 def evenementen_van(v: Any) -> dict[str, Any]:
-    """De evenementen van LAB-1 in plaats van het filmprogramma: `aan`, `s` de grootte (procent van de standaard), `x`
-    en `y` de plek binnen de vrije ruimte (-50..50). Zoals clean_evenementen() in php/lib.php."""
+    """De evenementen van LAB-1 in plaats van het filmprogramma: `aan`, `vorm` ('poster', of 'stom': als tussentitel van
+    een stomme film, dan vult de kaart het hele scherm), `s` de grootte (procent van de standaard), `x` en `y` de plek
+    binnen de vrije ruimte (-50..50). Zoals clean_evenementen() in php/lib.php."""
     d = v if isinstance(v, dict) else {}
     return {"aan": d.get("aan") is True,
+            "vorm": d["vorm"] if d.get("vorm") in EVENEMENTEN_VORMEN else DEFAULT_EVENEMENTEN["vorm"],
             "s": _getal(d.get("s"), *EVENEMENTEN_S, DEFAULT_EVENEMENTEN["s"]),
             "x": _getal(d.get("x"), -50, 50, DEFAULT_EVENEMENTEN["x"]),
             "y": _getal(d.get("y"), -50, 50, DEFAULT_EVENEMENTEN["y"])}
